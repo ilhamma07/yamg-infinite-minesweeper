@@ -1,0 +1,105 @@
+import 'dart:math';
+
+import '../../../core/constants.dart';
+import 'cell_state.dart';
+
+/// Deterministic procedural world generator.
+///
+/// Uses hash-based mine placement so cells are generated on demand
+/// without storing the entire infinite grid. Given the same seed and
+/// coordinates, the result is always identical.
+///
+/// A safe zone (no mines) is guaranteed around [safeCenterX],[safeCenterY].
+/// This defaults to (0,0) but is set to the player's first reveal
+/// position at the start of each game.
+class WorldGenerator {
+  const WorldGenerator(
+    this.seed, {
+    this.safeCenterX = 0,
+    this.safeCenterY = 0,
+  });
+
+  final int seed;
+
+  /// Center of the guaranteed mine-free zone.
+  final int safeCenterX;
+  final int safeCenterY;
+
+  /// Determines if a cell at (x, y) contains a mine.
+  ///
+  /// Uses a fast integer hash combining seed, x, y to produce a
+  /// deterministic pseudo-random value. The mine probability scales
+  /// with distance from origin.
+  bool isMine(int x, int y) {
+    // Protect the safe zone: a 3x3 area around the safe center
+    // is always mine-free so the player can begin safely.
+    if ((x - safeCenterX).abs() <= 1 && (y - safeCenterY).abs() <= 1) {
+      return false;
+    }
+
+    final hash = _hash(x, y);
+    final density = _mineDensity(x, y);
+    return (hash % 100) < density;
+  }
+
+  /// Count adjacent mines for a given cell position.
+  int adjacentMineCount(int x, int y) {
+    int count = 0;
+    for (final (dx, dy) in kNeighborOffsets) {
+      if (isMine(x + dx, y + dy)) count++;
+    }
+    return count;
+  }
+
+  /// Generate a full [CellState] for a position (always starts hidden).
+  CellState generateCell(int x, int y) {
+    final mine = isMine(x, y);
+    final adjacent = mine ? 0 : adjacentMineCount(x, y);
+    return CellState(
+      x: x,
+      y: y,
+      isMine: mine,
+      adjacentMines: adjacent,
+    );
+  }
+
+  /// Create a copy with a different safe center.
+  WorldGenerator withSafeCenter(int cx, int cy) =>
+      WorldGenerator(seed, safeCenterX: cx, safeCenterY: cy);
+
+  /// Mine density (0-100) that scales with distance from origin.
+  int _mineDensity(int x, int y) {
+    final distance = sqrt((x * x + y * y).toDouble());
+    final t = (distance / kMaxDensityDistance).clamp(0.0, 1.0);
+    return (kBaseMinePercentage +
+            t * (kMaxMinePercentage - kBaseMinePercentage))
+        .round();
+  }
+
+  /// Fast deterministic hash from (seed, x, y) -> positive int.
+  ///
+  /// Based on a simplified variant of MurmurHash-style mixing.
+  int _hash(int x, int y) {
+    int h = seed;
+    h = _mix(h, x);
+    h = _mix(h, y);
+    // Final avalanche
+    h ^= h >> 16;
+    h = (h * 0x85ebca6b) & 0x7FFFFFFF;
+    h ^= h >> 13;
+    h = (h * 0xc2b2ae35) & 0x7FFFFFFF;
+    h ^= h >> 16;
+    return h & 0x7FFFFFFF;
+  }
+
+  int _mix(int h, int value) {
+    int k = value;
+    k = (k * 0xcc9e2d51) & 0x7FFFFFFF;
+    k ^= k >> 15;
+    k = (k * 0x1b873593) & 0x7FFFFFFF;
+    h ^= k;
+    h = ((h << 13) | (h >> 18)) & 0x7FFFFFFF;
+    h = (h * 5 + 0xe6546b64) & 0x7FFFFFFF;
+    return h;
+  }
+}

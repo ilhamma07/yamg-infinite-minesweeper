@@ -1,0 +1,49 @@
+/// Immutable score state with per-tile multiplier tracking.
+///
+/// Multipliers shown in the HUD reflect the *last reveal action*:
+///   - distance: based on each tile's distance from origin
+///   - risk: based on each tile's adjacent mine count
+///   - speed: based on time elapsed since previous reveal
+class ScoreState {
+  const ScoreState({
+    this.totalScore = 0,
+    this.lastDistanceMultiplier = 1.0,
+    this.lastSpeedMultiplier = 1.0,
+    this.lastRiskMultiplier = 1.0,
+    this.lastRevealTimeMs = 0,
+  });
+
+  /// Accumulated total score.
+  final double totalScore;
+
+  /// Distance multiplier from the most recent reveal action (for HUD).
+  final double lastDistanceMultiplier;
+
+  /// Speed multiplier from the most recent reveal action (for HUD).
+  final double lastSpeedMultiplier;
+
+  /// Risk multiplier from the most recent reveal action (for HUD).
+  final double lastRiskMultiplier;
+
+  /// Timestamp of last reveal in milliseconds (for speed calculation).
+  final int lastRevealTimeMs;
+
+  /// Formatted display score.
+  String get displayScore => totalScore.toInt().toString();
+
+  ScoreState copyWith({
+    double? totalScore,
+    double? lastDistanceMultiplier,
+    double? lastSpeedMultiplier,
+    double? lastRiskMultiplier,
+    int? lastRevealTimeMs,
+  }) =>
+      ScoreState(
+        totalScore: totalScore ?? this.totalScore,
+        lastDistanceMultiplier:
+            lastDistanceMultiplier ?? this.lastDistanceMultiplier,
+        lastSpeedMultiplier: lastSpeedMultiplier ?? this.lastSpeedMultiplier,
+        lastRiskMultiplier: lastRiskMultiplier ?? this.lastRiskMultiplier,
+        lastRevealTimeMs: lastRevealTimeMs ?? this.lastRevealTimeMs,
+      );
+}
