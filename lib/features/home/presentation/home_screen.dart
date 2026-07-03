@@ -6,6 +6,7 @@ import '../../game/application/camera_provider.dart';
 import '../../game/application/game_provider.dart';
 import '../../game/application/high_score_provider.dart';
 import '../../game/presentation/game_screen.dart';
+import '../../settings/application/theme_provider.dart';
 
 /// Main home screen showing the high score and a play button.
 class HomeScreen extends ConsumerWidget {
@@ -14,6 +15,8 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final highScore = ref.watch(highScoreProvider);
+    // Watch theme so the screen rebuilds on theme change
+    ref.watch(themeProvider);
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -22,7 +25,7 @@ class HomeScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             // Title
-            const Text(
+            Text(
               'INFINITE',
               style: TextStyle(
                 color: AppTheme.hudText,
@@ -33,7 +36,7 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'MINESWEEPER',
               style: TextStyle(
                 color: AppTheme.hudAccent,
@@ -61,7 +64,9 @@ class HomeScreen extends ConsumerWidget {
             Text(
               highScore > 0 ? '$highScore' : '---',
               style: TextStyle(
-                color: highScore > 0 ? AppTheme.hudScore : AppTheme.hudText.withValues(alpha: 0.3),
+                color: highScore > 0
+                    ? AppTheme.hudScore
+                    : AppTheme.hudText.withValues(alpha: 0.3),
                 fontSize: 48,
                 fontWeight: FontWeight.bold,
                 fontFamily: 'monospace',

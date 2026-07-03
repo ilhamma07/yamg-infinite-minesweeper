@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme.dart';
+import 'features/settings/application/theme_provider.dart';
 import 'shared/widgets/main_shell.dart';
 
 void main() {
@@ -14,26 +15,23 @@ void main() {
     DeviceOrientation.portraitDown,
   ]);
 
-  // Set system UI style for immersive dark theme
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: AppTheme.background,
-    systemNavigationBarIconBrightness: Brightness.light,
-  ));
-
   runApp(const ProviderScope(child: InfiniteMinesweeperApp()));
 }
 
-class InfiniteMinesweeperApp extends StatelessWidget {
+class InfiniteMinesweeperApp extends ConsumerWidget {
   const InfiniteMinesweeperApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Watch theme changes to rebuild the entire app.
+    // The ThemeNotifier already calls AppTheme.setTheme() and updates
+    // SystemChrome, so we only need to watch for rebuilds here.
+    ref.watch(themeProvider);
+
     return MaterialApp(
       title: 'Infinite Minesweeper',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
+      theme: AppTheme.themeData,
       home: const MainShell(),
     );
   }

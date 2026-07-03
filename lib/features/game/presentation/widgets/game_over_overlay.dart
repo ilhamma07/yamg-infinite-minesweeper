@@ -45,7 +45,7 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
+            Text(
               'GAME OVER',
               style: TextStyle(
                 color: AppTheme.gameOverText,
@@ -102,7 +102,7 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
             const SizedBox(height: 4),
             Text(
               score.displayScore,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppTheme.hudScore,
                 fontSize: 48,
                 fontWeight: FontWeight.bold,
@@ -112,7 +112,7 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
             ),
             if (_isNewBest) ...[
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'NEW BEST!',
                 style: TextStyle(
                   color: AppTheme.hudAccent,
@@ -168,7 +168,7 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.hudAccent,
-                    side: const BorderSide(
+                    side: BorderSide(
                         color: AppTheme.hudAccent, width: 1.5),
                     padding: const EdgeInsets.symmetric(
                         horizontal: 24, vertical: 16),

@@ -14,7 +14,7 @@ class GameHud extends ConsumerWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.hudBackground,
         border: Border(
           bottom: BorderSide(color: AppTheme.cellHiddenBorder, width: 0.5),
@@ -35,7 +35,7 @@ class GameHud extends ConsumerWidget {
                 const SizedBox(height: 2),
                 Text(
                   score.displayScore,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppTheme.hudScore,
                     fontSize: 24,
                     fontWeight: FontWeight.bold,

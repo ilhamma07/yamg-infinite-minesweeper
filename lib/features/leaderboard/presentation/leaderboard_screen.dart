@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme.dart';
+import '../../settings/application/theme_provider.dart';
 
 /// Placeholder leaderboard screen.
-class LeaderboardScreen extends StatelessWidget {
+class LeaderboardScreen extends ConsumerWidget {
   const LeaderboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Watch theme so the screen rebuilds on theme change
+    ref.watch(themeProvider);
+
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: Center(
@@ -20,7 +25,7 @@ class LeaderboardScreen extends StatelessWidget {
               color: AppTheme.hudText.withValues(alpha: 0.3),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'LEADERBOARD',
               style: TextStyle(
                 color: AppTheme.hudAccent,

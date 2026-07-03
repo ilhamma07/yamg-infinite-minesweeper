@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/leaderboard/presentation/leaderboard_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/settings/application/theme_provider.dart';
 
 /// Root shell with a bottom navigation bar.
 ///
 /// Tabs: Leaderboard (0), Home (1, default), Settings (2).
-class MainShell extends StatefulWidget {
+class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
   @override
-  State<MainShell> createState() => _MainShellState();
+  ConsumerState<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends ConsumerState<MainShell> {
   int _currentIndex = 1; // Start on Home
 
   static const _screens = <Widget>[
@@ -26,6 +28,9 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    // Watch theme so the shell rebuilds on theme change
+    ref.watch(themeProvider);
+
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: IndexedStack(

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants.dart';
 import '../../../core/theme.dart';
+import '../../settings/application/theme_provider.dart';
 import '../application/camera_provider.dart';
 import '../application/game_provider.dart';
 import '../domain/camera_state.dart';
@@ -48,6 +49,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final camera = ref.watch(cameraProvider);
     final game = ref.watch(gameProvider);
     final world = ref.watch(worldGeneratorProvider);
+    final themeType = ref.watch(themeProvider);
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -66,6 +68,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
                   camera: camera,
                   game: game,
                   world: world,
+                  themeType: themeType,
                 ),
                 size: Size.infinite,
               ),
@@ -172,11 +175,13 @@ class _GridPainter extends CustomPainter {
     required this.camera,
     required this.game,
     required this.world,
+    required this.themeType,
   });
 
   final CameraState camera;
   final GameState game;
   final WorldGenerator world;
+  final GameThemeType themeType;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -335,5 +340,7 @@ class _GridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GridPainter oldDelegate) =>
-      camera != oldDelegate.camera || game != oldDelegate.game;
+      camera != oldDelegate.camera ||
+      game != oldDelegate.game ||
+      themeType != oldDelegate.themeType;
 }
