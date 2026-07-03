@@ -124,6 +124,8 @@ class _GameScreenState extends ConsumerState<GameScreen> {
   }
 
   /// Single tap → chord reveal on revealed numbered cell, flag otherwise.
+  /// On the very first tap of a new game, reveal instead of flagging so
+  /// the player can start with a single tap.
   void _onTap(Offset position) {
     if (!_tapAllowed) return;
     final (x, y) = _screenToGrid(position);
@@ -135,6 +137,13 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     if (cell != null &&
         cell.status == CellStatus.revealed &&
         cell.adjacentMines > 0) {
+      HapticFeedback.mediumImpact();
+      ref.read(gameProvider.notifier).revealCell(x, y);
+      return;
+    }
+
+    // First tap of a new game → reveal (not flag)
+    if (game.totalRevealed == 0 && cell == null) {
       HapticFeedback.mediumImpact();
       ref.read(gameProvider.notifier).revealCell(x, y);
       return;
