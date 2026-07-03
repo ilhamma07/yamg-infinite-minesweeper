@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme.dart';
+import '../../features/home/presentation/home_screen.dart';
+import '../../features/leaderboard/presentation/leaderboard_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
+
+/// Root shell with a bottom navigation bar.
+///
+/// Tabs: Leaderboard (0), Home (1, default), Settings (2).
+class MainShell extends StatefulWidget {
+  const MainShell({super.key});
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  int _currentIndex = 1; // Start on Home
+
+  static const _screens = <Widget>[
+    LeaderboardScreen(),
+    HomeScreen(),
+    SettingsScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      body: IndexedStack(
+        index: _currentIndex,
+        children: _screens,
+      ),
+      bottomNavigationBar: Theme(
+        data: Theme.of(context).copyWith(
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          onTap: (index) => setState(() => _currentIndex = index),
+          backgroundColor: AppTheme.background,
+          selectedItemColor: AppTheme.hudAccent,
+          unselectedItemColor: AppTheme.hudText.withValues(alpha: 0.3),
+          type: BottomNavigationBarType.fixed,
+          showSelectedLabels: true,
+          showUnselectedLabels: true,
+          selectedLabelStyle: const TextStyle(
+            fontSize: 10,
+            fontFamily: 'monospace',
+            letterSpacing: 1,
+            fontWeight: FontWeight.bold,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 10,
+            fontFamily: 'monospace',
+            letterSpacing: 1,
+          ),
+          elevation: 0,
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.leaderboard_outlined),
+              activeIcon: Icon(Icons.leaderboard),
+              label: 'RANKS',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home),
+              label: 'HOME',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.settings_outlined),
+              activeIcon: Icon(Icons.settings),
+              label: 'SETTINGS',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme.dart';
-import 'features/game/presentation/game_screen.dart';
+import 'shared/widgets/main_shell.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +34,7 @@ class InfiniteMinesweeperApp extends StatelessWidget {
       title: 'Infinite Minesweeper',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
-      home: const GameScreen(),
+      home: const MainShell(),
     );
   }
 }

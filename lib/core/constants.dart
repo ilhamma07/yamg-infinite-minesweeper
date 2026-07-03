@@ -40,6 +40,9 @@ const double kRiskPerAdjacentMine = 0.25;
 /// Distance divisor for distance multiplier calculation.
 const double kDistanceDivisor = 50.0;
 
+/// Points awarded per correctly placed flag (on an actual mine).
+const double kFlagBonusPoints = 20.0;
+
 /// Directions for 8-neighbor adjacency.
 const List<(int, int)> kNeighborOffsets = [
   (-1, -1), (0, -1), (1, -1),

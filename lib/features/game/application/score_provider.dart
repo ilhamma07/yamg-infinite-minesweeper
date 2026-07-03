@@ -94,6 +94,20 @@ class ScoreNotifier extends StateNotifier<ScoreState> {
     );
   }
 
+  /// Award bonus points for correctly placed flags at game over.
+  ///
+  /// Each flag on an actual mine earns [kFlagBonusPoints]. The bonus
+  /// is added to the total score. The count is stored for display and
+  /// [ScoreState.flagBonus] is derived from it automatically.
+  void awardFlagBonus(int correctFlagCount) {
+    if (correctFlagCount <= 0) return;
+    final bonus = correctFlagCount * kFlagBonusPoints;
+    state = state.copyWith(
+      totalScore: state.totalScore + bonus,
+      correctFlags: correctFlagCount,
+    );
+  }
+
   /// Reset score state for a new game.
   void reset() {
     state = const ScoreState();

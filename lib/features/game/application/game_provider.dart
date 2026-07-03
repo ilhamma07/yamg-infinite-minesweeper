@@ -292,6 +292,15 @@ class GameNotifier extends StateNotifier<GameState> {
   // ─────────────────────────────────────────────────────────────
 
   void _triggerGameOver(CellState mineCell) {
+    // Count correctly placed flags from the original state, before the
+    // blast radius reveal overwrites flagged statuses to mine.
+    int correctFlags = 0;
+    for (final cell in state.revealedCells.values) {
+      if (cell.status == CellStatus.flagged && cell.isMine) {
+        correctFlags++;
+      }
+    }
+
     final newCells = Map<String, CellState>.from(state.revealedCells);
 
     newCells[mineCell.cellKey] = mineCell.reveal();
@@ -306,6 +315,11 @@ class GameNotifier extends StateNotifier<GameState> {
           newCells[key] = _world.generateCell(nx, ny).reveal();
         }
       }
+    }
+
+    // Award flag bonus before game over so it's included in final score.
+    if (correctFlags > 0) {
+      _ref.read(scoreProvider.notifier).awardFlagBonus(correctFlags);
     }
 
     state = state.copyWith(

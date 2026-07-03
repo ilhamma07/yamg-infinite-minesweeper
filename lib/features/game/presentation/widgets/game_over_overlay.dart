@@ -4,15 +4,40 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme.dart';
 import '../../application/camera_provider.dart';
 import '../../application/game_provider.dart';
+import '../../application/high_score_provider.dart';
 import '../../application/score_provider.dart';
 
 /// Full-screen overlay shown when the player taps a mine.
-class GameOverOverlay extends ConsumerWidget {
+class GameOverOverlay extends ConsumerStatefulWidget {
   const GameOverOverlay({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GameOverOverlay> createState() => _GameOverOverlayState();
+}
+
+class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
+  bool _scoreSaved = false;
+  bool _isNewBest = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Save high score once when the overlay appears.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scoreSaved) {
+        _scoreSaved = true;
+        final score = ref.read(scoreProvider).totalScore.toInt();
+        ref.read(highScoreProvider.notifier).submit(score).then((newBest) {
+          if (mounted) setState(() => _isNewBest = newBest);
+        });
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final score = ref.watch(scoreProvider);
+    final baseScore = (score.totalScore - score.flagBonus).toInt();
 
     return Container(
       color: AppTheme.overlayBackground,
@@ -31,15 +56,50 @@ class GameOverOverlay extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 24),
+
+            // --- Score breakdown ---
             Text(
-              'FINAL SCORE',
+              'SCORE',
               style: TextStyle(
                 color: AppTheme.hudText.withValues(alpha: 0.5),
                 fontSize: 12,
                 letterSpacing: 3,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
+            // Cells revealed score
+            Text(
+              'Revealed ${ref.read(gameProvider).totalRevealed} cells: $baseScore',
+              style: TextStyle(
+                color: AppTheme.hudText.withValues(alpha: 0.6),
+                fontSize: 14,
+                fontFamily: 'monospace',
+              ),
+            ),
+            const SizedBox(height: 4),
+            // Flags correct score
+            Text(
+              'Flags correct ${score.correctFlags}: +${score.flagBonus.toInt()}',
+              style: TextStyle(
+                color: score.correctFlags > 0
+                    ? AppTheme.hudScore.withValues(alpha: 0.8)
+                    : AppTheme.hudText.withValues(alpha: 0.6),
+                fontSize: 14,
+                fontFamily: 'monospace',
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // --- Total ---
+            Text(
+              'TOTAL',
+              style: TextStyle(
+                color: AppTheme.hudText.withValues(alpha: 0.5),
+                fontSize: 12,
+                letterSpacing: 3,
+              ),
+            ),
+            const SizedBox(height: 4),
             Text(
               score.displayScore,
               style: const TextStyle(
@@ -50,38 +110,74 @@ class GameOverOverlay extends ConsumerWidget {
                 letterSpacing: 4,
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'Cells revealed: ${ref.read(gameProvider).totalRevealed}',
-              style: TextStyle(
-                color: AppTheme.hudText.withValues(alpha: 0.5),
-                fontSize: 14,
-                fontFamily: 'monospace',
-              ),
-            ),
-            const SizedBox(height: 40),
-            OutlinedButton.icon(
-              onPressed: () {
-                ref.read(gameProvider.notifier).restart();
-                ref.read(cameraProvider.notifier).reset();
-              },
-              icon: const Icon(Icons.refresh, size: 20),
-              label: const Text(
-                'RESTART',
+            if (_isNewBest) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'NEW BEST!',
                 style: TextStyle(
-                  letterSpacing: 3,
+                  color: AppTheme.hudAccent,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
                   fontFamily: 'monospace',
+                  letterSpacing: 3,
                 ),
               ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.hudAccent,
-                side: const BorderSide(color: AppTheme.hudAccent, width: 1.5),
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 32, vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+            ],
+            const SizedBox(height: 40),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                  },
+                  icon: const Icon(Icons.home_outlined, size: 20),
+                  label: const Text(
+                    'HOME',
+                    style: TextStyle(
+                      letterSpacing: 3,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.hudText,
+                    side: BorderSide(
+                      color: AppTheme.hudText.withValues(alpha: 0.3),
+                      width: 1.5,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 16),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    ref.read(gameProvider.notifier).restart();
+                    ref.read(cameraProvider.notifier).reset();
+                  },
+                  icon: const Icon(Icons.refresh, size: 20),
+                  label: const Text(
+                    'RESTART',
+                    style: TextStyle(
+                      letterSpacing: 3,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.hudAccent,
+                    side: const BorderSide(
+                        color: AppTheme.hudAccent, width: 1.5),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

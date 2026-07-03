@@ -1,3 +1,5 @@
+import '../../../core/constants.dart';
+
 /// Immutable score state with per-tile multiplier tracking.
 ///
 /// Multipliers shown in the HUD reflect the *last reveal action*:
@@ -11,6 +13,7 @@ class ScoreState {
     this.lastSpeedMultiplier = 1.0,
     this.lastRiskMultiplier = 1.0,
     this.lastRevealTimeMs = 0,
+    this.correctFlags = 0,
   });
 
   /// Accumulated total score.
@@ -28,6 +31,12 @@ class ScoreState {
   /// Timestamp of last reveal in milliseconds (for speed calculation).
   final int lastRevealTimeMs;
 
+  /// Number of correctly placed flags (flags on actual mines).
+  final int correctFlags;
+
+  /// Bonus score awarded for correctly placed flags (derived).
+  double get flagBonus => correctFlags * kFlagBonusPoints;
+
   /// Formatted display score.
   String get displayScore => totalScore.toInt().toString();
 
@@ -37,6 +46,7 @@ class ScoreState {
     double? lastSpeedMultiplier,
     double? lastRiskMultiplier,
     int? lastRevealTimeMs,
+    int? correctFlags,
   }) =>
       ScoreState(
         totalScore: totalScore ?? this.totalScore,
@@ -45,5 +55,6 @@ class ScoreState {
         lastSpeedMultiplier: lastSpeedMultiplier ?? this.lastSpeedMultiplier,
         lastRiskMultiplier: lastRiskMultiplier ?? this.lastRiskMultiplier,
         lastRevealTimeMs: lastRevealTimeMs ?? this.lastRevealTimeMs,
+        correctFlags: correctFlags ?? this.correctFlags,
       );
 }
