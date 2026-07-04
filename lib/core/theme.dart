@@ -7,7 +7,11 @@ enum GameThemeType {
   neon('NEON'),
   pastel('PASTEL'),
   ocean('OCEAN'),
-  midnight('MIDNIGHT');
+  midnight('MIDNIGHT'),
+  chocolate('CHOCOLATE'),
+  forest('FOREST'),
+  inkWash('INK WASH'),
+  retroSunset('RETRO SUNSET');
 
   const GameThemeType(this.displayName);
   final String displayName;
@@ -223,6 +227,118 @@ const _themes = <GameThemeType, GameColorScheme>{
     hudScore: Color(0xFF03DAC6),
     overlayBackground: Color(0xDD0D0620),
     gameOverText: Color(0xFFCF6679),
+  ),
+
+  // ── Chocolate Truffle ────────────────────────────────────────
+  GameThemeType.chocolate: GameColorScheme(
+    brightness: Brightness.dark,
+    numberColors: [
+      Color(0xFFD4A574), // 1 - caramel
+      Color(0xFF8DB580), // 2 - pistachio
+      Color(0xFFE07B6C), // 3 - strawberry
+      Color(0xFFC49BD4), // 4 - berry cream
+      Color(0xFFE8A84C), // 5 - toffee
+      Color(0xFF7EC4C4), // 6 - mint
+      Color(0xFFA89080), // 7 - mocha
+      Color(0xFFF0D264), // 8 - gold wrapper
+    ],
+    cellHidden: Color(0xFF3E2723),
+    cellHiddenBorder: Color(0xFF4E342E),
+    cellRevealed: Color(0xFF2C1A12),
+    cellRevealedBorder: Color(0xFF3E2723),
+    cellMine: Color(0xFFD84315),
+    cellFlagged: Color(0xFF33691E),
+    background: Color(0xFF1C110A),
+    hudBackground: Color(0xCC1C110A),
+    hudText: Color(0xFFE8D5C4),
+    hudAccent: Color(0xFFD4A574),
+    hudScore: Color(0xFF8DB580),
+    overlayBackground: Color(0xDD1C110A),
+    gameOverText: Color(0xFFE07B6C),
+  ),
+
+  // ── Lush Forest ──────────────────────────────────────────────
+  GameThemeType.forest: GameColorScheme(
+    brightness: Brightness.dark,
+    numberColors: [
+      Color(0xFF88D498), // 1 - leaf green
+      Color(0xFFA8D8EA), // 2 - sky blue
+      Color(0xFFE87461), // 3 - berry red
+      Color(0xFFB39DDB), // 4 - wildflower
+      Color(0xFFFFB347), // 5 - amber sap
+      Color(0xFF4DB6AC), // 6 - stream teal
+      Color(0xFF9E9E9E), // 7 - stone grey
+      Color(0xFFFFE066), // 8 - sunbeam
+    ],
+    cellHidden: Color(0xFF1B3A2A),
+    cellHiddenBorder: Color(0xFF264D38),
+    cellRevealed: Color(0xFF0F261A),
+    cellRevealedBorder: Color(0xFF1B3A2A),
+    cellMine: Color(0xFFE87461),
+    cellFlagged: Color(0xFF2E7D32),
+    background: Color(0xFF0A1F14),
+    hudBackground: Color(0xCC0A1F14),
+    hudText: Color(0xFFD0E8D8),
+    hudAccent: Color(0xFF88D498),
+    hudScore: Color(0xFFA8D8EA),
+    overlayBackground: Color(0xDD0A1F14),
+    gameOverText: Color(0xFFE87461),
+  ),
+
+  // ── Ink Wash ─────────────────────────────────────────────────
+  GameThemeType.inkWash: GameColorScheme(
+    brightness: Brightness.light,
+    numberColors: [
+      Color(0xFF5C6B7A), // 1 - slate blue
+      Color(0xFF6B8E6B), // 2 - sage
+      Color(0xFFB85450), // 3 - vermilion
+      Color(0xFF7B6B8E), // 4 - plum ink
+      Color(0xFFC48540), // 5 - ochre
+      Color(0xFF508090), // 6 - indigo wash
+      Color(0xFF808080), // 7 - medium grey
+      Color(0xFFB8A040), // 8 - old gold
+    ],
+    cellHidden: Color(0xFFE8E2DA),
+    cellHiddenBorder: Color(0xFFD0C8BE),
+    cellRevealed: Color(0xFFF4F0EC),
+    cellRevealedBorder: Color(0xFFE0D8D0),
+    cellMine: Color(0xFF8B3A3A),
+    cellFlagged: Color(0xFF5A7A5A),
+    background: Color(0xFFF5F0E8),
+    hudBackground: Color(0xDDF5F0E8),
+    hudText: Color(0xFF2C2C2C),
+    hudAccent: Color(0xFF5C6B7A),
+    hudScore: Color(0xFF6B8E6B),
+    overlayBackground: Color(0xDDF5F0E8),
+    gameOverText: Color(0xFFB85450),
+  ),
+
+  // ── Retro Sunset ─────────────────────────────────────────────
+  GameThemeType.retroSunset: GameColorScheme(
+    brightness: Brightness.dark,
+    numberColors: [
+      Color(0xFFFF6B9D), // 1 - hot pink
+      Color(0xFF51E898), // 2 - retro green
+      Color(0xFFFF4757), // 3 - retro red
+      Color(0xFFC56CF0), // 4 - electric purple
+      Color(0xFFFF9F43), // 5 - tangerine
+      Color(0xFF18DCFF), // 6 - electric blue
+      Color(0xFFBBBBBB), // 7 - grey
+      Color(0xFFFFF200), // 8 - neon yellow
+    ],
+    cellHidden: Color(0xFF2D1B3D),
+    cellHiddenBorder: Color(0xFF3D2650),
+    cellRevealed: Color(0xFF1A1028),
+    cellRevealedBorder: Color(0xFF2D1B3D),
+    cellMine: Color(0xFFFF4757),
+    cellFlagged: Color(0xFF2D6B4A),
+    background: Color(0xFF140C20),
+    hudBackground: Color(0xCC140C20),
+    hudText: Color(0xFFF0E0F0),
+    hudAccent: Color(0xFFFF6B9D),
+    hudScore: Color(0xFF51E898),
+    overlayBackground: Color(0xDD140C20),
+    gameOverText: Color(0xFFFF4757),
   ),
 };
 
