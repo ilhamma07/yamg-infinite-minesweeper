@@ -152,7 +152,8 @@ class GameNotifier extends StateNotifier<GameState> {
 
   /// Center the safe zone on (x, y), rebuild the world generator,
   /// then flood-fill from that position. The 3x3 area around (x, y)
-  /// is guaranteed mine-free, and any adjacent empty cells also expand.
+  /// is guaranteed mine-free, and any adjacent empty cells also expand
+  /// up to the flood fill limit.
   ///
   /// No score is awarded for the initial safe zone reveal.
   void _revealSafeZone(int x, int y) {

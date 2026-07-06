@@ -14,7 +14,7 @@ const double kMaxZoom = 3.0;
 const double kDefaultZoom = 1.0;
 
 /// Base mine density at origin (percentage, 0-100).
-const int kBaseMinePercentage = 12;
+const int kBaseMinePercentage = 18;
 
 /// Maximum mine density far from origin (percentage, 0-100).
 const int kMaxMinePercentage = 35;
