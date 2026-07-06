@@ -68,12 +68,40 @@ class WorldGenerator {
       WorldGenerator(seed, safeCenterX: cx, safeCenterY: cy);
 
   /// Mine density (0-100) that scales with distance from origin.
+  ///
+  /// Uses a non-linear (power) curve so density starts gentle near origin
+  /// but ramps up aggressively at greater distances. Additionally, a
+  /// clustering system creates local "hotspot" zones at distance, making
+  /// mine placement less uniform and more threatening.
   int _mineDensity(int x, int y) {
     final distance = sqrt((x * x + y * y).toDouble());
+
+    // Non-linear base density: gentle near origin, steep far away.
     final t = (distance / kMaxDensityDistance).clamp(0.0, 1.0);
-    return (kBaseMinePercentage +
-            t * (kMaxMinePercentage - kBaseMinePercentage))
-        .round();
+    final curve = pow(t, kDensityCurveExponent).toDouble();
+    final baseDensity =
+        kBaseMinePercentage + curve * (kMaxMinePercentage - kBaseMinePercentage);
+
+    // Cluster bonus: localized density spikes that appear at distance.
+    // Uses a secondary hash at a coarser grid scale to create "hotspots".
+    final clusterIntensity =
+        ((distance - kClusterOnsetDistance) / kMaxDensityDistance).clamp(0.0, 1.0);
+    double clusterBonus = 0.0;
+    if (clusterIntensity > 0) {
+      // Sample cluster noise at a coarser scale
+      final cx = (x / kClusterScale).floor();
+      final cy = (y / kClusterScale).floor();
+      final clusterHash = _hash(cx + 7919, cy + 104729);
+      // Normalize to 0.0-1.0 range
+      final clusterValue = (clusterHash % 1000) / 1000.0;
+      // Only some areas become hotspots (top ~40% of noise values)
+      if (clusterValue > 0.6) {
+        final hotspotStrength = (clusterValue - 0.6) / 0.4; // 0.0 - 1.0
+        clusterBonus = hotspotStrength * kClusterBonusDensity * clusterIntensity;
+      }
+    }
+
+    return (baseDensity + clusterBonus).round().clamp(0, 55);
   }
 
   /// Fast deterministic hash from (seed, x, y) -> positive int.

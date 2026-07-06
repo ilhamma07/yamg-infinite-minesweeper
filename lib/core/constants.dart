@@ -17,10 +17,24 @@ const double kDefaultZoom = 1.0;
 const int kBaseMinePercentage = 12;
 
 /// Maximum mine density far from origin (percentage, 0-100).
-const int kMaxMinePercentage = 25;
+const int kMaxMinePercentage = 35;
 
 /// Distance at which mine density reaches maximum.
-const double kMaxDensityDistance = 200.0;
+const double kMaxDensityDistance = 300.0;
+
+/// Exponent for the density curve. Values > 1 create a curve that starts
+/// gentle and ramps up steeply at distance (quadratic feel).
+const double kDensityCurveExponent = 1.8;
+
+/// Maximum additional density (percentage points) from mine clustering.
+/// Clusters create local "hotspots" where density can exceed the base curve.
+const int kClusterBonusDensity = 12;
+
+/// Distance at which clustering starts to appear (in cells from origin).
+const double kClusterOnsetDistance = 40.0;
+
+/// Scale of the cluster noise pattern (larger = bigger clusters).
+const double kClusterScale = 12.0;
 
 /// Base points awarded per cell reveal.
 const double kBasePoints = 10.0;
