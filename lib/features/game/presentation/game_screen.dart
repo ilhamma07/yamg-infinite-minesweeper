@@ -236,6 +236,13 @@ class _GridPainter extends CustomPainter {
       canvas.drawLine(Offset(0, ly), Offset(size.width, ly), gridLinePaint);
     }
 
+    // Origin marker paint (for the initial cell)
+    final hasStarted = game.totalRevealed > 0;
+    final originBorderPaint = Paint()
+      ..color = AppTheme.hudAccent
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = sc * 0.04;
+
     // Draw cells
     for (int y = startY; y <= endY; y++) {
       for (int x = startX; x <= endX; x++) {
@@ -273,6 +280,13 @@ class _GridPainter extends CustomPainter {
           if (cell.adjacentMines > 0) {
             _drawNumber(canvas, sx, sy, cellW, cellH, cell.adjacentMines);
           }
+        }
+
+        // Draw origin marker on the initial cell
+        if (hasStarted &&
+            x == game.safeCenterX &&
+            y == game.safeCenterY) {
+          _drawOriginMarker(canvas, sx, sy, cellW, cellH, originBorderPaint);
         }
       }
     }
@@ -336,6 +350,50 @@ class _GridPainter extends CustomPainter {
       ..lineTo(poleX, poleTop + h * 0.26)
       ..close();
     canvas.drawPath(flagPath, paint..style = PaintingStyle.fill);
+  }
+
+  /// Draw a distinctive marker on the initial (first-clicked) cell so the
+  /// player can always identify their starting point and gauge distance.
+  ///
+  /// Renders a diamond shape with corner ticks — visible but non-intrusive.
+  void _drawOriginMarker(
+      Canvas canvas, double x, double y, double w, double h, Paint paint) {
+    final cx = x + w / 2;
+    final cy = y + h / 2;
+    final inset = w * 0.12;
+
+    // Diamond outline
+    final diamond = Path()
+      ..moveTo(cx, y + inset) // top
+      ..lineTo(x + w - inset, cy) // right
+      ..lineTo(cx, y + h - inset) // bottom
+      ..lineTo(x + inset, cy) // left
+      ..close();
+    canvas.drawPath(diamond, paint);
+
+    // Small corner ticks for extra visibility
+    final tickLen = w * 0.12;
+    final tickPaint = Paint()
+      ..color = paint.color.withValues(alpha: 0.5)
+      ..strokeWidth = paint.strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    // Top-left corner
+    canvas.drawLine(Offset(x, y), Offset(x + tickLen, y), tickPaint);
+    canvas.drawLine(Offset(x, y), Offset(x, y + tickLen), tickPaint);
+    // Top-right corner
+    canvas.drawLine(Offset(x + w, y), Offset(x + w - tickLen, y), tickPaint);
+    canvas.drawLine(Offset(x + w, y), Offset(x + w, y + tickLen), tickPaint);
+    // Bottom-left corner
+    canvas.drawLine(
+        Offset(x, y + h), Offset(x + tickLen, y + h), tickPaint);
+    canvas.drawLine(
+        Offset(x, y + h), Offset(x, y + h - tickLen), tickPaint);
+    // Bottom-right corner
+    canvas.drawLine(
+        Offset(x + w, y + h), Offset(x + w - tickLen, y + h), tickPaint);
+    canvas.drawLine(
+        Offset(x + w, y + h), Offset(x + w, y + h - tickLen), tickPaint);
   }
 
   @override
