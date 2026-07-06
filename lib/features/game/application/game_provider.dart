@@ -4,6 +4,7 @@ import '../../../core/constants.dart';
 import '../domain/cell_state.dart';
 import '../domain/game_state.dart';
 import '../domain/world_generator.dart';
+import 'save_game_provider.dart';
 import 'score_provider.dart';
 
 /// Provides the current game state and exposes actions for revealing cells.
@@ -144,6 +145,17 @@ class GameNotifier extends StateNotifier<GameState> {
     _world = WorldGenerator(newSeed);
     state = GameState(seed: newSeed);
     _ref.read(scoreProvider.notifier).reset();
+    _ref.read(saveGameProvider.notifier).clear();
+  }
+
+  /// Load a previously saved game state.
+  void loadState(GameState savedState) {
+    _world = WorldGenerator(
+      savedState.seed,
+      safeCenterX: savedState.safeCenterX,
+      safeCenterY: savedState.safeCenterY,
+    );
+    state = savedState;
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -327,5 +339,8 @@ class GameNotifier extends StateNotifier<GameState> {
       status: GameStatus.gameOver,
       revealedCells: newCells,
     );
+
+    // Clear any saved game — this run is over.
+    _ref.read(saveGameProvider.notifier).clear();
   }
 }

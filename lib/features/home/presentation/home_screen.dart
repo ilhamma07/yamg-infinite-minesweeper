@@ -5,6 +5,8 @@ import '../../../core/theme.dart';
 import '../../game/application/camera_provider.dart';
 import '../../game/application/game_provider.dart';
 import '../../game/application/high_score_provider.dart';
+import '../../game/application/save_game_provider.dart';
+import '../../game/application/score_provider.dart';
 import '../../game/presentation/game_screen.dart';
 import '../../settings/application/theme_provider.dart';
 
@@ -15,6 +17,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final highScore = ref.watch(highScoreProvider);
+    final hasSavedGame = ref.watch(saveGameProvider);
     // Watch theme so the screen rebuilds on theme change
     ref.watch(themeProvider);
 
@@ -76,41 +79,117 @@ class HomeScreen extends ConsumerWidget {
 
             const SizedBox(height: 56),
 
-            // Play button
-            SizedBox(
-              width: 200,
-              height: 56,
-              child: ElevatedButton(
-                onPressed: () => _startGame(context, ref),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.hudAccent,
-                  foregroundColor: AppTheme.background,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+            // Continue button (only when a saved game exists)
+            if (hasSavedGame) ...[
+              SizedBox(
+                width: 200,
+                height: 56,
+                child: ElevatedButton(
+                  onPressed: () => _continueGame(context, ref),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.hudAccent,
+                    foregroundColor: AppTheme.background,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
                   ),
-                  elevation: 0,
-                ),
-                child: const Text(
-                  'PLAY',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'monospace',
-                    letterSpacing: 6,
+                  child: const Text(
+                    'CONTINUE',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 4,
+                    ),
                   ),
                 ),
               ),
-            ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: 200,
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: () => _startNewGame(context, ref),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.hudText,
+                    side: BorderSide(
+                      color: AppTheme.hudText.withValues(alpha: 0.3),
+                      width: 1.5,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'NEW GAME',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 4,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+
+            // Play button (only when no saved game)
+            if (!hasSavedGame)
+              SizedBox(
+                width: 200,
+                height: 56,
+                child: ElevatedButton(
+                  onPressed: () => _startNewGame(context, ref),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.hudAccent,
+                    foregroundColor: AppTheme.background,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 0,
+                  ),
+                  child: const Text(
+                    'PLAY',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 6,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
 
-  void _startGame(BuildContext context, WidgetRef ref) {
-    // restart() internally resets score and game state
+  void _startNewGame(BuildContext context, WidgetRef ref) {
     ref.read(gameProvider.notifier).restart();
     ref.read(cameraProvider.notifier).reset();
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const GameScreen(),
+      ),
+    );
+  }
+
+  Future<void> _continueGame(BuildContext context, WidgetRef ref) async {
+    final saved = await ref.read(saveGameProvider.notifier).load();
+    if (!context.mounted) return;
+
+    if (saved == null) {
+      // Save was corrupted — fall back to new game
+      _startNewGame(context, ref);
+      return;
+    }
+
+    ref.read(gameProvider.notifier).loadState(saved.game);
+    ref.read(scoreProvider.notifier).loadState(saved.score);
+    ref.read(cameraProvider.notifier).loadState(saved.camera);
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(

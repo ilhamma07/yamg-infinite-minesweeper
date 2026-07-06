@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme.dart';
 import '../../application/score_provider.dart';
 
-/// Heads-Up Display showing the current score and active multipliers.
+/// Heads-Up Display showing the current score and a pause button.
 class GameHud extends ConsumerWidget {
-  const GameHud({super.key});
+  const GameHud({super.key, this.onPause});
+
+  final VoidCallback? onPause;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -47,74 +49,16 @@ class GameHud extends ConsumerWidget {
             ),
           ),
 
-          // Multipliers
-          _MultiplierChip(
-            label: 'DIST',
-            value: score.lastDistanceMultiplier,
-            color: AppTheme.hudAccent,
-          ),
-          const SizedBox(width: 8),
-          _MultiplierChip(
-            label: 'SPEED',
-            value: score.lastSpeedMultiplier,
-            color: score.lastSpeedMultiplier > 1.0
-                ? Colors.orangeAccent
-                : AppTheme.hudAccent,
-          ),
-          const SizedBox(width: 8),
-          _MultiplierChip(
-            label: 'RISK',
-            value: score.lastRiskMultiplier,
-            color: score.lastRiskMultiplier > 1.0
-                ? Colors.redAccent
-                : AppTheme.hudAccent,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MultiplierChip extends StatelessWidget {
-  const _MultiplierChip({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final String label;
-  final double value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: color.withValues(alpha: 0.6),
-              fontSize: 8,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1,
+          // Pause button (right side)
+          if (onPause != null)
+            GestureDetector(
+              onTap: onPause,
+              child: Icon(
+                Icons.pause,
+                color: AppTheme.hudText.withValues(alpha: 0.7),
+                size: 24,
+              ),
             ),
-          ),
-          Text(
-            '${value.toStringAsFixed(1)}x',
-            style: TextStyle(
-              color: color,
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'monospace',
-            ),
-          ),
         ],
       ),
     );

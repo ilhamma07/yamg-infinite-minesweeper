@@ -15,6 +15,7 @@ import '../domain/game_state.dart';
 import '../domain/world_generator.dart';
 import 'widgets/game_hud.dart';
 import 'widgets/game_over_overlay.dart';
+import 'widgets/pause_menu_overlay.dart';
 
 /// The main (and only) game screen.
 ///
@@ -36,6 +37,7 @@ class GameScreen extends ConsumerStatefulWidget {
 
 class _GameScreenState extends ConsumerState<GameScreen> {
   double _lastScale = 1.0;
+  bool _isPaused = false;
 
   /// Timestamp when the last pan/scale gesture ended.
   /// Used to suppress accidental taps immediately after dragging.
@@ -76,15 +78,25 @@ class _GameScreenState extends ConsumerState<GameScreen> {
           ),
 
           // --- HUD ---
-          const Positioned(
+          Positioned(
             top: 0,
             left: 0,
             right: 0,
-            child: SafeArea(child: GameHud()),
+            child: SafeArea(
+              child: GameHud(
+                onPause: game.isPlaying ? () => setState(() => _isPaused = true) : null,
+              ),
+            ),
           ),
 
           // --- Game Over ---
           if (game.isGameOver) const GameOverOverlay(),
+
+          // --- Pause Menu ---
+          if (_isPaused && !game.isGameOver)
+            PauseMenuOverlay(
+              onResume: () => setState(() => _isPaused = false),
+            ),
         ],
       ),
     );

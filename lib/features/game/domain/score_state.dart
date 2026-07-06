@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../core/constants.dart';
 
 /// Immutable score state with per-tile multiplier tracking.
@@ -57,4 +59,26 @@ class ScoreState {
         lastRevealTimeMs: lastRevealTimeMs ?? this.lastRevealTimeMs,
         correctFlags: correctFlags ?? this.correctFlags,
       );
+
+  String toJson() => jsonEncode({
+        'totalScore': totalScore,
+        'lastDistanceMultiplier': lastDistanceMultiplier,
+        'lastSpeedMultiplier': lastSpeedMultiplier,
+        'lastRiskMultiplier': lastRiskMultiplier,
+        'lastRevealTimeMs': lastRevealTimeMs,
+        'correctFlags': correctFlags,
+      });
+
+  factory ScoreState.fromJson(String jsonStr) {
+    final json = jsonDecode(jsonStr) as Map<String, dynamic>;
+    return ScoreState(
+      totalScore: (json['totalScore'] as num).toDouble(),
+      lastDistanceMultiplier:
+          (json['lastDistanceMultiplier'] as num).toDouble(),
+      lastSpeedMultiplier: (json['lastSpeedMultiplier'] as num).toDouble(),
+      lastRiskMultiplier: (json['lastRiskMultiplier'] as num).toDouble(),
+      lastRevealTimeMs: json['lastRevealTimeMs'] as int,
+      correctFlags: json['correctFlags'] as int,
+    );
+  }
 }

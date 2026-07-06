@@ -112,4 +112,9 @@ class ScoreNotifier extends StateNotifier<ScoreState> {
   void reset() {
     state = const ScoreState();
   }
+
+  /// Restore score state from a saved game.
+  void loadState(ScoreState savedState) {
+    state = savedState;
+  }
 }

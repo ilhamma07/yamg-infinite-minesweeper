@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'cell_state.dart';
 
 /// Overall game status.
@@ -38,6 +40,9 @@ class GameState {
   bool get isPlaying => status == GameStatus.playing;
   bool get isGameOver => status == GameStatus.gameOver;
 
+  /// Whether the game has been started (at least one cell revealed).
+  bool get hasStarted => totalRevealed > 0;
+
   GameState copyWith({
     int? seed,
     GameStatus? status,
@@ -54,4 +59,32 @@ class GameState {
         safeCenterX: safeCenterX ?? this.safeCenterX,
         safeCenterY: safeCenterY ?? this.safeCenterY,
       );
+
+  String toJson() {
+    final cellList = revealedCells.values.map((c) => c.toJson()).toList();
+    return jsonEncode({
+      'seed': seed,
+      'status': status.index,
+      'cells': cellList,
+      'totalRevealed': totalRevealed,
+      'safeCenterX': safeCenterX,
+      'safeCenterY': safeCenterY,
+    });
+  }
+
+  factory GameState.fromJson(String jsonStr) {
+    final json = jsonDecode(jsonStr) as Map<String, dynamic>;
+    final cellList = (json['cells'] as List)
+        .map((e) => CellState.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final cells = {for (final c in cellList) c.cellKey: c};
+    return GameState(
+      seed: json['seed'] as int,
+      status: GameStatus.values[json['status'] as int],
+      revealedCells: cells,
+      totalRevealed: json['totalRevealed'] as int,
+      safeCenterX: json['safeCenterX'] as int,
+      safeCenterY: json['safeCenterY'] as int,
+    );
+  }
 }

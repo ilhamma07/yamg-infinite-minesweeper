@@ -44,4 +44,9 @@ class CameraNotifier extends StateNotifier<CameraState> {
   void reset() {
     state = const CameraState();
   }
+
+  /// Restore camera state from a saved game.
+  void loadState(CameraState savedState) {
+    state = savedState;
+  }
 }

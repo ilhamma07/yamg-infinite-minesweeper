@@ -63,6 +63,22 @@ class CellState {
   static String key(int x, int y) => '$x,$y';
   String get cellKey => key(x, y);
 
+  Map<String, dynamic> toJson() => {
+        'x': x,
+        'y': y,
+        's': status.index,
+        'a': adjacentMines,
+        'm': isMine,
+      };
+
+  factory CellState.fromJson(Map<String, dynamic> json) => CellState(
+        x: json['x'] as int,
+        y: json['y'] as int,
+        status: CellStatus.values[json['s'] as int],
+        adjacentMines: json['a'] as int,
+        isMine: json['m'] as bool,
+      );
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
