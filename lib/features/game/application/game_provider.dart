@@ -296,7 +296,7 @@ class GameNotifier extends StateNotifier<GameState> {
       collectedPowerUps: pu.collected,
     );
 
-    _applyRevealScoring(revealed);
+    // No score awarded for hint-revealed cells
 
     return (hx, hy);
   }
@@ -306,15 +306,38 @@ class GameNotifier extends StateNotifier<GameState> {
   // ─────────────────────────────────────────────────────────────
 
   /// Consume one life and flag the mine cell instead of ending the game.
+  /// If the mine cell has a power-up, collect it as a reward for surviving.
   void _consumeLife(CellState mineCell) {
     _ref.read(inventoryProvider.notifier).useLife();
     final newCells = Map<String, CellState>.from(state.revealedCells);
     // Auto-flag the mine so the player can see it
     newCells[mineCell.cellKey] =
         mineCell.copyWith(status: CellStatus.flagged);
+
+    // Collect power-up on this mine cell (if any) as reward for surviving
+    final cellKey = mineCell.cellKey;
+    var doubleLeft = state.doubleScoreLeft;
+    final collected = Set<String>.from(state.collectedPowerUps);
+    if (!collected.contains(cellKey)) {
+      final pu = _world.powerUpAt(mineCell.x, mineCell.y);
+      if (pu != null) {
+        collected.add(cellKey);
+        switch (pu) {
+          case PowerUpType.hint:
+            _ref.read(inventoryProvider.notifier).addHints(1);
+          case PowerUpType.extraLife:
+            _ref.read(inventoryProvider.notifier).addLives(1);
+          case PowerUpType.doubleScore:
+            doubleLeft += kDoubleScoreDuration;
+        }
+      }
+    }
+
     state = state.copyWith(
       revealedCells: newCells,
       lifeSavedCount: state.lifeSavedCount + 1,
+      doubleScoreLeft: doubleLeft,
+      collectedPowerUps: collected,
     );
   }
 

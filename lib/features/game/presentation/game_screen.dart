@@ -418,10 +418,11 @@ class _GridPainter extends CustomPainter {
           // Hidden cell
           canvas.drawRRect(rect, hiddenPaint);
           canvas.drawRRect(rect, hiddenBorderPaint);
-          // Show power-up indicator on hidden cells (not yet collected)
-          // Only after the game has started — before the first reveal,
-          // the safe center is unknown so power-up placement is wrong.
-          if (hasStarted && !game.collectedPowerUps.contains(key)) {
+          // Show power-up indicator only on frontier cells (hidden cells
+          // adjacent to at least one revealed cell). This prevents players
+          // from scanning the map to cherry-pick power-ups without playing.
+          if (hasStarted && !game.collectedPowerUps.contains(key) &&
+              _isOnFrontier(x, y)) {
             final pu = world.powerUpAt(x, y);
             if (pu != null) {
               _drawPowerUpIcon(canvas, sx, sy, cellW, cellH, pu);
@@ -645,6 +646,17 @@ class _GridPainter extends CustomPainter {
         tp.paint(canvas,
             Offset(cx - tp.width / 2, cy - tp.height / 2));
     }
+  }
+
+  /// Whether a hidden cell is on the frontier (adjacent to a revealed cell).
+  bool _isOnFrontier(int x, int y) {
+    for (final (dx, dy) in kNeighborOffsets) {
+      final neighbor = game.revealedCells[CellState.key(x + dx, y + dy)];
+      if (neighbor != null && neighbor.status == CellStatus.revealed) {
+        return true;
+      }
+    }
+    return false;
   }
 
   @override

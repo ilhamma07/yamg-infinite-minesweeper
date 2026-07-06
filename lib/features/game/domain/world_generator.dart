@@ -64,15 +64,16 @@ class WorldGenerator {
     );
   }
 
-  /// Deterministically check if a non-mine cell has a power-up.
+  /// Deterministically check if a cell has a power-up.
   /// Returns the power-up type, or null if no power-up at this position.
   ///
+  /// Power-ups can appear on any cell (safe or mine) — the player doesn't
+  /// know what's underneath, creating a risk/reward dynamic.
   /// Uses a separate hash channel (offset by large primes) so power-up
   /// placement is independent of mine placement. Power-ups only spawn
   /// beyond [kPowerUpMinDistance] from the safe center so they never
   /// appear in the initial flood-fill area.
   PowerUpType? powerUpAt(int x, int y) {
-    if (isMine(x, y)) return null;
     // Don't place power-ups near the starting area
     final dx = (x - safeCenterX).abs();
     final dy = (y - safeCenterY).abs();
