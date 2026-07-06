@@ -36,7 +36,8 @@ class GameScreen extends ConsumerStatefulWidget {
   ConsumerState<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends ConsumerState<GameScreen> {
+class _GameScreenState extends ConsumerState<GameScreen>
+    with WidgetsBindingObserver {
   double _lastScale = 1.0;
   bool _isPaused = false;
   bool _lifeSavedVisible = false;
@@ -48,6 +49,29 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   /// Minimum delay (ms) after a pan before taps are accepted.
   static const int _tapCooldownMs = 100;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      final game = ref.read(gameProvider);
+      if (game.isPlaying && !_isPaused) {
+        setState(() => _isPaused = true);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +86,14 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       _showLifeSavedPopup();
     }
 
-    return Scaffold(
+    return PopScope(
+      canPop: !game.isPlaying || _isPaused,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && game.isPlaying && !_isPaused) {
+          setState(() => _isPaused = true);
+        }
+      },
+      child: Scaffold(
       backgroundColor: AppTheme.background,
       body: Stack(
         children: [
@@ -225,6 +256,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
             ),
         ],
       ),
+    ),
     );
   }
 
