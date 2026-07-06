@@ -7,12 +7,15 @@ import '../../application/score_provider.dart';
 
 /// Heads-Up Display showing score, power-ups (with buy buttons), and pause.
 class GameHud extends ConsumerWidget {
-  const GameHud({super.key, this.onPause, this.onHintUsed});
+  const GameHud({super.key, this.onPause, this.onHintUsed, this.onBuy});
 
   final VoidCallback? onPause;
 
   /// Called when the hint badge is tapped (caller handles useHint + camera pan).
   final VoidCallback? onHintUsed;
+
+  /// Called when any "+" buy button is tapped (navigates to shop).
+  final VoidCallback? onBuy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,9 +62,7 @@ class GameHud extends ConsumerWidget {
             icon: Icons.favorite,
             count: inventory.lives,
             iconColor: AppTheme.powerUpLife,
-            onBuy: () {
-              // TODO: In-app purchase for extra lives
-            },
+            onBuy: onBuy,
           ),
 
           const SizedBox(width: 6),
@@ -72,9 +73,7 @@ class GameHud extends ConsumerWidget {
             count: inventory.hints,
             iconColor: AppTheme.powerUpHint,
             onUse: inventory.hints > 0 ? onHintUsed : null,
-            onBuy: () {
-              // TODO: In-app purchase for hints
-            },
+            onBuy: onBuy,
           ),
 
           const SizedBox(width: 12),

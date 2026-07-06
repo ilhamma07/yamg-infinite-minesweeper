@@ -6,10 +6,11 @@ import '../../features/home/presentation/home_screen.dart';
 import '../../features/leaderboard/presentation/leaderboard_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/settings/application/theme_provider.dart';
+import '../../features/shop/presentation/shop_screen.dart';
 
 /// Root shell with a bottom navigation bar.
 ///
-/// Tabs: Leaderboard (0), Home (1, default), Settings (2).
+/// Tabs: Leaderboard (0), Home (1, default), Shop (2), Settings (3).
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -23,6 +24,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   static const _screens = <Widget>[
     LeaderboardScreen(),
     HomeScreen(),
+    ShopScreen(),
     SettingsScreen(),
   ];
 
@@ -73,6 +75,11 @@ class _MainShellState extends ConsumerState<MainShell> {
               icon: Icon(Icons.home_outlined),
               activeIcon: Icon(Icons.home),
               label: 'HOME',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.store_outlined),
+              activeIcon: Icon(Icons.store),
+              label: 'SHOP',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.settings_outlined),

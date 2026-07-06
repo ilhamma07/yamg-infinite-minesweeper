@@ -17,6 +17,7 @@ import '../domain/world_generator.dart';
 import 'widgets/game_hud.dart';
 import 'widgets/game_over_overlay.dart';
 import 'widgets/pause_menu_overlay.dart';
+import '../../shop/presentation/shop_screen.dart';
 
 /// The main (and only) game screen.
 ///
@@ -126,6 +127,13 @@ class _GameScreenState extends ConsumerState<GameScreen>
               child: GameHud(
                 onPause: game.isPlaying ? () => setState(() => _isPaused = true) : null,
                 onHintUsed: game.isPlaying ? _onHintUsed : null,
+                onBuy: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ShopScreen(),
+                    ),
+                  );
+                },
               ),
             ),
           ),
