@@ -57,6 +57,19 @@ const double kDistanceDivisor = 50.0;
 /// Points awarded per correctly placed flag (on an actual mine).
 const double kFlagBonusPoints = 20.0;
 
+// ── Power-ups ────────────────────────────────────────────────
+
+/// Chance (0-100) that a non-mine cell contains a power-up.
+const int kPowerUpChance = 1;
+
+/// Number of reveal actions the double-score effect lasts.
+const int kDoubleScoreDuration = 10;
+
+/// Minimum Chebyshev distance from the safe center for power-ups to spawn.
+/// Must be larger than the safe zone radius (1) to ensure power-ups never
+/// appear in the initial flood-fill area.
+const int kPowerUpMinDistance = 5;
+
 /// Directions for 8-neighbor adjacency.
 const List<(int, int)> kNeighborOffsets = [
   (-1, -1), (0, -1), (1, -1),

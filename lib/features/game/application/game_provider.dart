@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants.dart';
 import '../domain/cell_state.dart';
 import '../domain/game_state.dart';
+import '../domain/power_up.dart';
 import '../domain/world_generator.dart';
+import 'inventory_provider.dart';
 import 'save_game_provider.dart';
 import 'score_provider.dart';
 
@@ -40,6 +42,64 @@ class GameNotifier extends StateNotifier<GameState> {
   /// Internal world generator — NOT read from worldGeneratorProvider
   /// to avoid a circular dependency.
   WorldGenerator _world;
+
+  // ─────────────────────────────────────────────────────────────
+  //  Shared helpers for power-up collection and scoring
+  // ─────────────────────────────────────────────────────────────
+
+  /// Collect power-ups from newly revealed cells and return updated tallies.
+  /// Hints and lives are routed to the persistent [inventoryProvider].
+  ({int doubleLeft, Set<String> collected})
+      _collectPowerUps(
+    List<RevealedCellInfo> revealed, {
+    required int doubleLeft,
+    required Set<String> collected,
+  }) {
+    final newCollected = Set<String>.from(collected);
+    int addedHints = 0;
+    int addedLives = 0;
+    for (final info in revealed) {
+      final cellKey = CellState.key(info.x, info.y);
+      if (!newCollected.contains(cellKey)) {
+        final pu = _world.powerUpAt(info.x, info.y);
+        if (pu != null) {
+          newCollected.add(cellKey);
+          switch (pu) {
+            case PowerUpType.hint:
+              addedHints++;
+            case PowerUpType.extraLife:
+              addedLives++;
+            case PowerUpType.doubleScore:
+              doubleLeft += kDoubleScoreDuration;
+          }
+        }
+      }
+    }
+    // Persist hint/life gains to inventory
+    if (addedHints > 0) {
+      _ref.read(inventoryProvider.notifier).addHints(addedHints);
+    }
+    if (addedLives > 0) {
+      _ref.read(inventoryProvider.notifier).addLives(addedLives);
+    }
+    return (
+      doubleLeft: doubleLeft,
+      collected: newCollected,
+    );
+  }
+
+  /// Apply scoring for revealed cells and decrement double-score counter.
+  /// Must be called AFTER state has been updated with new power-up tallies.
+  void _applyRevealScoring(List<RevealedCellInfo> revealed) {
+    if (revealed.isEmpty) return;
+    _ref.read(scoreProvider.notifier).onCellsRevealed(
+          revealed,
+          doubleScore: state.isDoubleScoreActive,
+        );
+    if (state.doubleScoreLeft > 0) {
+      state = state.copyWith(doubleScoreLeft: state.doubleScoreLeft - 1);
+    }
+  }
 
   // ─────────────────────────────────────────────────────────────
   //  Public actions
@@ -86,7 +146,13 @@ class GameNotifier extends StateNotifier<GameState> {
     final cell = _world.generateCell(x, y);
 
     if (cell.isMine) {
-      _triggerGameOver(cell);
+      // Use extra life if available
+      final inv = _ref.read(inventoryProvider);
+      if (inv.lives > 0) {
+        _consumeLife(cell);
+      } else {
+        _triggerGameOver(cell);
+      }
       return;
     }
 
@@ -105,14 +171,21 @@ class GameNotifier extends StateNotifier<GameState> {
       ));
     }
 
+    // Collect power-ups from newly revealed cells
+    final pu = _collectPowerUps(
+      revealed,
+      doubleLeft: state.doubleScoreLeft,
+      collected: state.collectedPowerUps,
+    );
+
     state = state.copyWith(
       revealedCells: newCells,
       totalRevealed: state.totalRevealed + revealed.length,
+      doubleScoreLeft: pu.doubleLeft,
+      collectedPowerUps: pu.collected,
     );
 
-    if (revealed.isNotEmpty) {
-      _ref.read(scoreProvider.notifier).onCellsRevealed(revealed);
-    }
+    _applyRevealScoring(revealed);
   }
 
   /// Toggle flag on a hidden cell.
@@ -158,6 +231,93 @@ class GameNotifier extends StateNotifier<GameState> {
     state = savedState;
   }
 
+  /// Use a hint power-up: reveal a random safe hidden neighbor of any
+  /// revealed cell at the frontier. Returns the hinted cell coordinates,
+  /// or null if no hint was available.
+  (int, int)? useHint() {
+    final inv = _ref.read(inventoryProvider);
+    if (!state.isPlaying || inv.hints <= 0) return null;
+
+    // Find all hidden cells adjacent to revealed cells that are safe
+    final candidates = <(int, int)>[];
+    final seen = <String>{};
+
+    for (final cell in state.revealedCells.values) {
+      if (cell.status != CellStatus.revealed) continue;
+      for (final (dx, dy) in kNeighborOffsets) {
+        final nx = cell.x + dx;
+        final ny = cell.y + dy;
+        final nKey = CellState.key(nx, ny);
+        if (seen.contains(nKey)) continue;
+        seen.add(nKey);
+        if (state.revealedCells.containsKey(nKey)) continue;
+        if (!_world.isMine(nx, ny)) {
+          candidates.add((nx, ny));
+        }
+      }
+    }
+
+    if (candidates.isEmpty) return null;
+
+    // Pick a well-distributed candidate using the world hash
+    final idx =
+        _world.hash(state.totalRevealed, candidates.length) %
+            candidates.length;
+    final (hx, hy) = candidates[idx];
+
+    // Reveal the hinted cell
+    final hintCell = _world.generateCell(hx, hy);
+    final newCells = Map<String, CellState>.from(state.revealedCells);
+    final revealed = <RevealedCellInfo>[];
+
+    if (hintCell.adjacentMines == 0) {
+      _floodFill(hx, hy, newCells, revealed);
+    } else {
+      newCells[CellState.key(hx, hy)] = hintCell.reveal();
+      revealed.add(RevealedCellInfo(
+        x: hx,
+        y: hy,
+        adjacentMines: hintCell.adjacentMines,
+      ));
+    }
+
+    // Collect power-ups from revealed cells and consume one hint
+    _ref.read(inventoryProvider.notifier).useHint();
+    final pu = _collectPowerUps(
+      revealed,
+      doubleLeft: state.doubleScoreLeft,
+      collected: state.collectedPowerUps,
+    );
+
+    state = state.copyWith(
+      revealedCells: newCells,
+      totalRevealed: state.totalRevealed + revealed.length,
+      doubleScoreLeft: pu.doubleLeft,
+      collectedPowerUps: pu.collected,
+    );
+
+    _applyRevealScoring(revealed);
+
+    return (hx, hy);
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Extra life: survive a mine hit
+  // ─────────────────────────────────────────────────────────────
+
+  /// Consume one life and flag the mine cell instead of ending the game.
+  void _consumeLife(CellState mineCell) {
+    _ref.read(inventoryProvider.notifier).useLife();
+    final newCells = Map<String, CellState>.from(state.revealedCells);
+    // Auto-flag the mine so the player can see it
+    newCells[mineCell.cellKey] =
+        mineCell.copyWith(status: CellStatus.flagged);
+    state = state.copyWith(
+      revealedCells: newCells,
+      lifeSavedCount: state.lifeSavedCount + 1,
+    );
+  }
+
   // ─────────────────────────────────────────────────────────────
   //  First reveal: auto-reveal safe zone
   // ─────────────────────────────────────────────────────────────
@@ -167,7 +327,8 @@ class GameNotifier extends StateNotifier<GameState> {
   /// is guaranteed mine-free, and any adjacent empty cells also expand
   /// up to the flood fill limit.
   ///
-  /// No score is awarded for the initial safe zone reveal.
+  /// No score is awarded for the initial safe zone reveal, but power-ups
+  /// are still collected (in the unlikely event flood fill reaches them).
   void _revealSafeZone(int x, int y) {
     // Rebuild world generator with safe zone centered on the tapped cell
     _world = _world.withSafeCenter(x, y);
@@ -176,11 +337,20 @@ class GameNotifier extends StateNotifier<GameState> {
     final revealed = <RevealedCellInfo>[];
     _floodFill(x, y, newCells, revealed);
 
+    // Collect any power-ups reached by flood fill (no score awarded)
+    final pu = _collectPowerUps(
+      revealed,
+      doubleLeft: state.doubleScoreLeft,
+      collected: state.collectedPowerUps,
+    );
+
     state = state.copyWith(
       revealedCells: newCells,
       totalRevealed: state.totalRevealed + revealed.length,
       safeCenterX: x,
       safeCenterY: y,
+      doubleScoreLeft: pu.doubleLeft,
+      collectedPowerUps: pu.collected,
     );
     // No score for the initial safe zone — it's free.
   }
@@ -218,19 +388,29 @@ class GameNotifier extends StateNotifier<GameState> {
 
     if (toReveal.isEmpty) return;
 
-    // Check for mines first
-    for (final (nx, ny) in toReveal) {
-      if (_world.isMine(nx, ny)) {
-        _triggerGameOver(_world.generateCell(nx, ny));
+    // Partition into mines and safe cells before iterating, to avoid
+    // mutating the list during iteration.
+    final mines = toReveal.where((c) => _world.isMine(c.$1, c.$2)).toList();
+    final safe = toReveal.where((c) => !_world.isMine(c.$1, c.$2)).toList();
+
+    // Handle mines — use lives if available, otherwise game over
+    for (final (mx, my) in mines) {
+      final inv = _ref.read(inventoryProvider);
+      if (inv.lives > 0) {
+        _consumeLife(_world.generateCell(mx, my));
+      } else {
+        _triggerGameOver(_world.generateCell(mx, my));
         return;
       }
     }
 
-    // All safe — reveal them
+    if (safe.isEmpty) return;
+
+    // All remaining cells are safe — reveal them
     final newCells = Map<String, CellState>.from(state.revealedCells);
     final revealed = <RevealedCellInfo>[];
 
-    for (final (nx, ny) in toReveal) {
+    for (final (nx, ny) in safe) {
       final cell = _world.generateCell(nx, ny);
       if (cell.adjacentMines == 0) {
         _floodFill(nx, ny, newCells, revealed);
@@ -248,12 +428,20 @@ class GameNotifier extends StateNotifier<GameState> {
     }
 
     if (revealed.isNotEmpty) {
+      final pu = _collectPowerUps(
+        revealed,
+        doubleLeft: state.doubleScoreLeft,
+        collected: state.collectedPowerUps,
+      );
+
       state = state.copyWith(
         revealedCells: newCells,
         totalRevealed: state.totalRevealed + revealed.length,
+        doubleScoreLeft: pu.doubleLeft,
+        collectedPowerUps: pu.collected,
       );
 
-      _ref.read(scoreProvider.notifier).onCellsRevealed(revealed);
+      _applyRevealScoring(revealed);
     }
   }
 

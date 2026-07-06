@@ -45,6 +45,19 @@ class CameraNotifier extends StateNotifier<CameraState> {
     state = const CameraState();
   }
 
+  /// Smoothly center the camera on a specific grid cell.
+  /// [screenWidth] and [screenHeight] are needed to calculate the center.
+  void panToCell(int cellX, int cellY, double screenWidth, double screenHeight) {
+    final sc = kCellSize * state.zoom;
+    // Target: cell center lands at screen center
+    final targetOffsetX = screenWidth / 2 - (cellX + 0.5) * sc;
+    final targetOffsetY = screenHeight / 2 - (cellY + 0.5) * sc;
+    state = state.copyWith(
+      offsetX: targetOffsetX,
+      offsetY: targetOffsetY,
+    );
+  }
+
   /// Restore camera state from a saved game.
   void loadState(CameraState savedState) {
     state = savedState;

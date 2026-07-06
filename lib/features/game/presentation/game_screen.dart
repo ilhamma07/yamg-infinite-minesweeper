@@ -12,6 +12,7 @@ import '../application/game_provider.dart';
 import '../domain/camera_state.dart';
 import '../domain/cell_state.dart';
 import '../domain/game_state.dart';
+import '../domain/power_up.dart';
 import '../domain/world_generator.dart';
 import 'widgets/game_hud.dart';
 import 'widgets/game_over_overlay.dart';
@@ -38,6 +39,8 @@ class GameScreen extends ConsumerStatefulWidget {
 class _GameScreenState extends ConsumerState<GameScreen> {
   double _lastScale = 1.0;
   bool _isPaused = false;
+  bool _lifeSavedVisible = false;
+  int _lastLifeSavedCount = 0;
 
   /// Timestamp when the last pan/scale gesture ended.
   /// Used to suppress accidental taps immediately after dragging.
@@ -52,6 +55,12 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     final game = ref.watch(gameProvider);
     final world = ref.watch(worldGeneratorProvider);
     final themeType = ref.watch(themeProvider);
+
+    // Show popup when a life is consumed
+    if (game.lifeSavedCount > _lastLifeSavedCount && game.isPlaying) {
+      _lastLifeSavedCount = game.lifeSavedCount;
+      _showLifeSavedPopup();
+    }
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -85,12 +94,129 @@ class _GameScreenState extends ConsumerState<GameScreen> {
             child: SafeArea(
               child: GameHud(
                 onPause: game.isPlaying ? () => setState(() => _isPaused = true) : null,
+                onHintUsed: game.isPlaying ? _onHintUsed : null,
               ),
             ),
           ),
 
+          // --- Double Score Indicator (bottom of screen) ---
+          if (game.isDoubleScoreActive)
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                child: Center(
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.powerUpDouble.withValues(alpha: 0.15),
+                      border: Border.all(
+                        color: AppTheme.powerUpDouble.withValues(alpha: 0.5),
+                        width: 1,
+                      ),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.bolt,
+                          color: AppTheme.powerUpDouble,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '2x SCORE',
+                          style: TextStyle(
+                            color: AppTheme.powerUpDouble,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'monospace',
+                            letterSpacing: 2,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${game.doubleScoreLeft}',
+                          style: TextStyle(
+                            color:
+                                AppTheme.powerUpDouble.withValues(alpha: 0.7),
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
           // --- Game Over ---
           if (game.isGameOver) const GameOverOverlay(),
+
+          // --- Life Saved Popup ---
+          if (_lifeSavedVisible)
+            Center(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOut,
+                builder: (context, value, child) => Opacity(
+                  opacity: value,
+                  child: Transform.scale(
+                    scale: 0.8 + 0.2 * value,
+                    child: child,
+                  ),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 24, vertical: 16),
+                  decoration: BoxDecoration(
+                    color: AppTheme.overlayBackground,
+                    border: Border.all(
+                      color: AppTheme.powerUpLife.withValues(alpha: 0.6),
+                      width: 1.5,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.favorite,
+                        color: AppTheme.powerUpLife,
+                        size: 32,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'LIFE SAVED!',
+                        style: TextStyle(
+                          color: AppTheme.powerUpLife,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'monospace',
+                          letterSpacing: 2,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'You hit a mine but survived',
+                        style: TextStyle(
+                          color: AppTheme.hudText.withValues(alpha: 0.7),
+                          fontSize: 12,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
 
           // --- Pause Menu ---
           if (_isPaused && !game.isGameOver)
@@ -123,6 +249,23 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
   void _onScaleEnd(ScaleEndDetails details) {
     _lastScaleEndMs = DateTime.now().millisecondsSinceEpoch;
+  }
+
+  void _showLifeSavedPopup() {
+    if (_lifeSavedVisible) return;
+    setState(() => _lifeSavedVisible = true);
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _lifeSavedVisible = false);
+    });
+  }
+
+  /// Use a hint and pan the camera to the revealed cell.
+  void _onHintUsed() {
+    final result = ref.read(gameProvider.notifier).useHint();
+    if (result == null) return;
+    final (hx, hy) = result;
+    final size = MediaQuery.of(context).size;
+    ref.read(cameraProvider.notifier).panToCell(hx, hy, size.width, size.height);
   }
 
   /// Whether enough time has passed since the last pan for a tap
@@ -275,6 +418,15 @@ class _GridPainter extends CustomPainter {
           // Hidden cell
           canvas.drawRRect(rect, hiddenPaint);
           canvas.drawRRect(rect, hiddenBorderPaint);
+          // Show power-up indicator on hidden cells (not yet collected)
+          // Only after the game has started — before the first reveal,
+          // the safe center is unknown so power-up placement is wrong.
+          if (hasStarted && !game.collectedPowerUps.contains(key)) {
+            final pu = world.powerUpAt(x, y);
+            if (pu != null) {
+              _drawPowerUpIcon(canvas, sx, sy, cellW, cellH, pu);
+            }
+          }
         } else if (cell.status == CellStatus.mine) {
           // Mine
           canvas.drawRRect(rect, minePaint);
@@ -406,6 +558,93 @@ class _GridPainter extends CustomPainter {
         Offset(x + w, y + h), Offset(x + w - tickLen, y + h), tickPaint);
     canvas.drawLine(
         Offset(x + w, y + h), Offset(x + w, y + h - tickLen), tickPaint);
+  }
+
+  /// Draw a small power-up icon on a hidden cell.
+  void _drawPowerUpIcon(
+      Canvas canvas, double x, double y, double w, double h, PowerUpType type) {
+    final cx = x + w / 2;
+    final cy = y + h / 2;
+    final r = w * 0.18;
+
+    Color color;
+    switch (type) {
+      case PowerUpType.hint:
+        color = AppTheme.powerUpHint;
+      case PowerUpType.extraLife:
+        color = AppTheme.powerUpLife;
+      case PowerUpType.doubleScore:
+        color = AppTheme.powerUpDouble;
+    }
+
+    // Glowing circle background
+    final glowPaint = Paint()
+      ..color = color.withValues(alpha: 0.15)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(cx, cy), r * 1.8, glowPaint);
+
+    // Solid circle
+    final circlePaint = Paint()
+      ..color = color.withValues(alpha: 0.8)
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(cx, cy), r, circlePaint);
+
+    // Use background color for inner icon — guarantees contrast
+    final iconColor = AppTheme.background.withValues(alpha: 0.9);
+
+    // Icon symbol inside the circle
+    switch (type) {
+      case PowerUpType.hint:
+        // "?" shape
+        final tp = TextPainter(
+          text: TextSpan(
+            text: '?',
+            style: TextStyle(
+              color: iconColor,
+              fontSize: r * 1.4,
+              fontWeight: FontWeight.bold,
+              fontFamily: 'monospace',
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas,
+            Offset(cx - tp.width / 2, cy - tp.height / 2));
+      case PowerUpType.extraLife:
+        // Heart shape (simplified as a small V + bumps)
+        final heartSize = r * 0.7;
+        final path = Path()
+          ..moveTo(cx, cy + heartSize * 0.6)
+          ..lineTo(cx - heartSize, cy - heartSize * 0.2)
+          ..quadraticBezierTo(
+              cx - heartSize, cy - heartSize * 0.9,
+              cx, cy - heartSize * 0.3)
+          ..quadraticBezierTo(
+              cx + heartSize, cy - heartSize * 0.9,
+              cx + heartSize, cy - heartSize * 0.2)
+          ..close();
+        canvas.drawPath(
+            path,
+            Paint()
+              ..color = iconColor
+              ..style = PaintingStyle.fill);
+      case PowerUpType.doubleScore:
+        // "2x" text
+        final tp = TextPainter(
+          text: TextSpan(
+            text: '2x',
+            style: TextStyle(
+              color: iconColor,
+              fontSize: r * 1.1,
+              fontWeight: FontWeight.bold,
+              fontFamily: 'monospace',
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas,
+            Offset(cx - tp.width / 2, cy - tp.height / 2));
+    }
   }
 
   @override

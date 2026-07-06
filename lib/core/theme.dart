@@ -35,6 +35,9 @@ class GameColorScheme {
     required this.overlayBackground,
     required this.gameOverText,
     required this.brightness,
+    required this.powerUpHint,
+    required this.powerUpLife,
+    required this.powerUpDouble,
   });
 
   final List<Color> numberColors;
@@ -52,6 +55,11 @@ class GameColorScheme {
   final Color overlayBackground;
   final Color gameOverText;
   final Brightness brightness;
+
+  /// Power-up colors — designed for contrast on both HUD and cells.
+  final Color powerUpHint;
+  final Color powerUpLife;
+  final Color powerUpDouble;
 
   Color colorForNumber(int count) {
     if (count < 1 || count > 8) return hudText;
@@ -87,6 +95,9 @@ const _themes = <GameThemeType, GameColorScheme>{
     hudScore: Color(0xFF81C784),
     overlayBackground: Color(0xDD0A0A14),
     gameOverText: Color(0xFFE57373),
+    powerUpHint: Color(0xFF4FC3F7),
+    powerUpLife: Color(0xFFE57373),
+    powerUpDouble: Color(0xFFFFD54F),
   ),
 
   // ── Light ────────────────────────────────────────────────────
@@ -115,6 +126,9 @@ const _themes = <GameThemeType, GameColorScheme>{
     hudScore: Color(0xFF388E3C),
     overlayBackground: Color(0xDDFAFAFA),
     gameOverText: Color(0xFFD32F2F),
+    powerUpHint: Color(0xFF0D47A1),
+    powerUpLife: Color(0xFFC62828),
+    powerUpDouble: Color(0xFFE65100),
   ),
 
   // ── Neon ─────────────────────────────────────────────────────
@@ -143,6 +157,9 @@ const _themes = <GameThemeType, GameColorScheme>{
     hudScore: Color(0xFF39FF14),
     overlayBackground: Color(0xDD050510),
     gameOverText: Color(0xFFFF073A),
+    powerUpHint: Color(0xFF00FFFF),
+    powerUpLife: Color(0xFFFF073A),
+    powerUpDouble: Color(0xFFFFFF00),
   ),
 
   // ── Pastel ───────────────────────────────────────────────────
@@ -171,6 +188,9 @@ const _themes = <GameThemeType, GameColorScheme>{
     hudScore: Color(0xFF8FBC8F),
     overlayBackground: Color(0xDDF8F3EE),
     gameOverText: Color(0xFFE87E7E),
+    powerUpHint: Color(0xFF5A8FA8),
+    powerUpLife: Color(0xFFBF6060),
+    powerUpDouble: Color(0xFFC48540),
   ),
 
   // ── Ocean ────────────────────────────────────────────────────
@@ -199,6 +219,9 @@ const _themes = <GameThemeType, GameColorScheme>{
     hudScore: Color(0xFF48BF84),
     overlayBackground: Color(0xDD041220),
     gameOverText: Color(0xFFFF6B6B),
+    powerUpHint: Color(0xFF64DFDF),
+    powerUpLife: Color(0xFFFF6B6B),
+    powerUpDouble: Color(0xFFFFD166),
   ),
 
   // ── Midnight ─────────────────────────────────────────────────
@@ -227,6 +250,9 @@ const _themes = <GameThemeType, GameColorScheme>{
     hudScore: Color(0xFF03DAC6),
     overlayBackground: Color(0xDD0D0620),
     gameOverText: Color(0xFFCF6679),
+    powerUpHint: Color(0xFFBB86FC),
+    powerUpLife: Color(0xFFCF6679),
+    powerUpDouble: Color(0xFFFFB74D),
   ),
 
   // ── Chocolate Truffle ────────────────────────────────────────
@@ -255,6 +281,9 @@ const _themes = <GameThemeType, GameColorScheme>{
     hudScore: Color(0xFF8DB580),
     overlayBackground: Color(0xDD1C110A),
     gameOverText: Color(0xFFE07B6C),
+    powerUpHint: Color(0xFF7EC4C4),
+    powerUpLife: Color(0xFFE07B6C),
+    powerUpDouble: Color(0xFFE8A84C),
   ),
 
   // ── Lush Forest ──────────────────────────────────────────────
@@ -283,6 +312,9 @@ const _themes = <GameThemeType, GameColorScheme>{
     hudScore: Color(0xFFA8D8EA),
     overlayBackground: Color(0xDD0A1F14),
     gameOverText: Color(0xFFE87461),
+    powerUpHint: Color(0xFFA8D8EA),
+    powerUpLife: Color(0xFFE87461),
+    powerUpDouble: Color(0xFFFFB347),
   ),
 
   // ── Ink Wash ─────────────────────────────────────────────────
@@ -311,6 +343,9 @@ const _themes = <GameThemeType, GameColorScheme>{
     hudScore: Color(0xFF6B8E6B),
     overlayBackground: Color(0xDDF5F0E8),
     gameOverText: Color(0xFFB85450),
+    powerUpHint: Color(0xFF3D6070),
+    powerUpLife: Color(0xFF8B3A3A),
+    powerUpDouble: Color(0xFF9E7030),
   ),
 
   // ── Retro Sunset ─────────────────────────────────────────────
@@ -339,6 +374,9 @@ const _themes = <GameThemeType, GameColorScheme>{
     hudScore: Color(0xFF51E898),
     overlayBackground: Color(0xDD140C20),
     gameOverText: Color(0xFFFF4757),
+    powerUpHint: Color(0xFF18DCFF),
+    powerUpLife: Color(0xFFFF6B9D),
+    powerUpDouble: Color(0xFFFF9F43),
   ),
 };
 
@@ -376,6 +414,9 @@ class AppTheme {
   static Color get hudScore => colors.hudScore;
   static Color get overlayBackground => colors.overlayBackground;
   static Color get gameOverText => colors.gameOverText;
+  static Color get powerUpHint => colors.powerUpHint;
+  static Color get powerUpLife => colors.powerUpLife;
+  static Color get powerUpDouble => colors.powerUpDouble;
 
   static Color colorForNumber(int count) => colors.colorForNumber(count);
 

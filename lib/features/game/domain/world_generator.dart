@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../../../core/constants.dart';
 import 'cell_state.dart';
+import 'power_up.dart';
 
 /// Deterministic procedural world generator.
 ///
@@ -63,9 +64,37 @@ class WorldGenerator {
     );
   }
 
+  /// Deterministically check if a non-mine cell has a power-up.
+  /// Returns the power-up type, or null if no power-up at this position.
+  ///
+  /// Uses a separate hash channel (offset by large primes) so power-up
+  /// placement is independent of mine placement. Power-ups only spawn
+  /// beyond [kPowerUpMinDistance] from the safe center so they never
+  /// appear in the initial flood-fill area.
+  PowerUpType? powerUpAt(int x, int y) {
+    if (isMine(x, y)) return null;
+    // Don't place power-ups near the starting area
+    final dx = (x - safeCenterX).abs();
+    final dy = (y - safeCenterY).abs();
+    if (dx <= kPowerUpMinDistance && dy <= kPowerUpMinDistance) {
+      return null;
+    }
+
+    final h = _hash(x + 49979, y + 86969);
+    if ((h % 100) >= kPowerUpChance) return null;
+
+    // Distribute among the 3 types using another hash channel
+    final typeHash = _hash(x + 15731, y + 78929);
+    final typeIndex = typeHash % PowerUpType.values.length;
+    return PowerUpType.values[typeIndex];
+  }
+
   /// Create a copy with a different safe center.
   WorldGenerator withSafeCenter(int cx, int cy) =>
       WorldGenerator(seed, safeCenterX: cx, safeCenterY: cy);
+
+  /// Public hash for external use (e.g. deterministic shuffling).
+  int hash(int x, int y) => _hash(x, y);
 
   /// Mine density (0-100) that scales with distance from origin.
   ///

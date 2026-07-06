@@ -37,7 +37,8 @@ class ScoreNotifier extends StateNotifier<ScoreState> {
   ///     interval since the previous reveal action. Faster reveals → higher.
   ///
   /// The HUD shows the average multipliers from this reveal action.
-  void onCellsRevealed(List<RevealedCellInfo> cells) {
+  void onCellsRevealed(List<RevealedCellInfo> cells,
+      {bool doubleScore = false}) {
     if (cells.isEmpty) return;
 
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -63,6 +64,7 @@ class ScoreNotifier extends StateNotifier<ScoreState> {
     double totalPoints = 0;
     double sumDistMult = 0;
     double sumRiskMult = 0;
+    final powerUpMult = doubleScore ? 2.0 : 1.0;
 
     for (final cell in cells) {
       // Distance multiplier: based on THIS tile's distance from origin
@@ -75,7 +77,8 @@ class ScoreNotifier extends StateNotifier<ScoreState> {
       final riskMult = 1.0 + (cell.adjacentMines * kRiskPerAdjacentMine);
 
       // Score for this individual tile
-      totalPoints += kBasePoints * distMult * speedMult * riskMult;
+      totalPoints +=
+          kBasePoints * distMult * speedMult * riskMult * powerUpMult;
 
       sumDistMult += distMult;
       sumRiskMult += riskMult;

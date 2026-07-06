@@ -17,6 +17,9 @@ class GameState {
     this.totalRevealed = 0,
     this.safeCenterX = 0,
     this.safeCenterY = 0,
+    this.doubleScoreLeft = 0,
+    this.collectedPowerUps = const {},
+    this.lifeSavedCount = 0,
   });
 
   /// Seed for deterministic procedural generation.
@@ -37,11 +40,25 @@ class GameState {
   /// Safe zone center Y (set on first reveal).
   final int safeCenterY;
 
+  /// Number of reveal actions left with double score active.
+  final int doubleScoreLeft;
+
+  /// Set of cell keys where a power-up was already collected,
+  /// so it won't be shown or collected again.
+  final Set<String> collectedPowerUps;
+
+  /// Transient counter incremented each time a life saves the player.
+  /// Not serialized — used only to trigger UI notifications.
+  final int lifeSavedCount;
+
   bool get isPlaying => status == GameStatus.playing;
   bool get isGameOver => status == GameStatus.gameOver;
 
   /// Whether the game has been started (at least one cell revealed).
   bool get hasStarted => totalRevealed > 0;
+
+  /// Whether double score is currently active.
+  bool get isDoubleScoreActive => doubleScoreLeft > 0;
 
   GameState copyWith({
     int? seed,
@@ -50,6 +67,9 @@ class GameState {
     int? totalRevealed,
     int? safeCenterX,
     int? safeCenterY,
+    int? doubleScoreLeft,
+    Set<String>? collectedPowerUps,
+    int? lifeSavedCount,
   }) =>
       GameState(
         seed: seed ?? this.seed,
@@ -58,6 +78,9 @@ class GameState {
         totalRevealed: totalRevealed ?? this.totalRevealed,
         safeCenterX: safeCenterX ?? this.safeCenterX,
         safeCenterY: safeCenterY ?? this.safeCenterY,
+        doubleScoreLeft: doubleScoreLeft ?? this.doubleScoreLeft,
+        collectedPowerUps: collectedPowerUps ?? this.collectedPowerUps,
+        lifeSavedCount: lifeSavedCount ?? this.lifeSavedCount,
       );
 
   String toJson() {
@@ -69,6 +92,8 @@ class GameState {
       'totalRevealed': totalRevealed,
       'safeCenterX': safeCenterX,
       'safeCenterY': safeCenterY,
+      'doubleScoreLeft': doubleScoreLeft,
+      'collectedPowerUps': collectedPowerUps.toList(),
     });
   }
 
@@ -78,6 +103,7 @@ class GameState {
         .map((e) => CellState.fromJson(e as Map<String, dynamic>))
         .toList();
     final cells = {for (final c in cellList) c.cellKey: c};
+    final collected = json['collectedPowerUps'] as List?;
     return GameState(
       seed: json['seed'] as int,
       status: GameStatus.values[json['status'] as int],
@@ -85,6 +111,9 @@ class GameState {
       totalRevealed: json['totalRevealed'] as int,
       safeCenterX: json['safeCenterX'] as int,
       safeCenterY: json['safeCenterY'] as int,
+      doubleScoreLeft: (json['doubleScoreLeft'] as int?) ?? 0,
+      collectedPowerUps:
+          collected?.map((e) => e as String).toSet() ?? const {},
     );
   }
 }
