@@ -64,8 +64,12 @@ class AuthService {
         // Backfill a display name for existing guest accounts that don't
         // have one yet (created before the name generator was added).
         if (user.isAnonymous && (user.displayName == null || user.displayName!.isEmpty)) {
-          await user.updateDisplayName(GuestNameGenerator.generate());
-          await user.reload();
+          final name = GuestNameGenerator.generate();
+          // ponytail: fire-and-forget the Firebase update, return name immediately
+          user.updateDisplayName(name).then((_) => user.reload());
+          return AuthResult.success(
+            UserAccount.fromFirebaseUser(user, overrideName: name),
+          );
         }
         return AuthResult.success(
           UserAccount.fromFirebaseUser(_auth.currentUser!),
@@ -75,11 +79,12 @@ class AuthService {
       final user = credential.user!;
 
       // Assign a random display name to new guest accounts.
-      await user.updateDisplayName(GuestNameGenerator.generate());
-      await user.reload();
+      // Return immediately with the name; persist to Firebase in background.
+      final name = GuestNameGenerator.generate();
+      user.updateDisplayName(name).then((_) => user.reload());
 
       return AuthResult.success(
-        UserAccount.fromFirebaseUser(_auth.currentUser!),
+        UserAccount.fromFirebaseUser(user, overrideName: name),
       );
     } on FirebaseAuthException catch (e) {
       return AuthResult.failure(e.message ?? 'Failed to sign in as guest');

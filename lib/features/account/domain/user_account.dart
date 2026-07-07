@@ -15,7 +15,9 @@ class UserAccount {
   });
 
   /// Creates a [UserAccount] from a Firebase [User].
-  factory UserAccount.fromFirebaseUser(User user) {
+  /// [overrideName] sets the display name immediately without waiting
+  /// for Firebase to round-trip (used during guest account creation).
+  factory UserAccount.fromFirebaseUser(User user, {String? overrideName}) {
     final providers = <AccountProvider>[];
     for (final info in user.providerData) {
       switch (info.providerId) {
@@ -30,7 +32,7 @@ class UserAccount {
     return UserAccount(
       uid: user.uid,
       isAnonymous: user.isAnonymous,
-      displayName: user.displayName,
+      displayName: overrideName ?? user.displayName,
       email: user.email,
       photoUrl: user.photoURL,
       linkedProviders: providers,
