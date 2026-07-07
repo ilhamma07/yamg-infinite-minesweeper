@@ -45,6 +45,16 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
     return const AsyncValue.loading();
   }
 
+  /// Updates the current user's display name.
+  Future<AuthResult> updateName(String name) async {
+    final authService = ref.read(authServiceProvider);
+    final result = await authService.updateDisplayName(name);
+    if (result.isSuccess && result.account != null) {
+      state = AsyncValue.data(result.account);
+    }
+    return result;
+  }
+
   /// Signs in as a guest (anonymous) if not already signed in.
   Future<AuthResult> signInAsGuest() async {
     final authService = ref.read(authServiceProvider);

@@ -371,13 +371,14 @@ class _AccountView extends ConsumerWidget {
 }
 
 /// Displays user avatar and name at the top of the account screen.
-class _UserHeader extends StatelessWidget {
+/// Tapping the edit icon next to the name opens a dialog to change it.
+class _UserHeader extends ConsumerWidget {
   const _UserHeader({required this.account});
 
   final UserAccount account;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Center(
       child: Column(
         children: [
@@ -403,15 +404,29 @@ class _UserHeader extends StatelessWidget {
                 : _defaultAvatar(),
           ),
           const SizedBox(height: 12),
-          // Name
-          Text(
-            account.name.toUpperCase(),
-            style: TextStyle(
-              color: AppTheme.hudText,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'monospace',
-              letterSpacing: 3,
+          // Name with edit button
+          GestureDetector(
+            onTap: () => _showEditNameDialog(context, ref),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  account.name.toUpperCase(),
+                  style: TextStyle(
+                    color: AppTheme.hudText,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'monospace',
+                    letterSpacing: 3,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.edit_outlined,
+                  size: 16,
+                  color: AppTheme.hudText.withValues(alpha: 0.4),
+                ),
+              ],
             ),
           ),
           if (account.email != null) ...[
@@ -436,6 +451,101 @@ class _UserHeader extends StatelessWidget {
       size: 32,
       color: AppTheme.hudAccent,
     );
+  }
+
+  Future<void> _showEditNameDialog(BuildContext context, WidgetRef ref) async {
+    final controller = TextEditingController(text: account.name);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: AppTheme.hudText.withValues(alpha: 0.2)),
+        ),
+        title: Text(
+          'EDIT NAME',
+          style: TextStyle(
+            color: AppTheme.hudAccent,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            fontFamily: 'monospace',
+            letterSpacing: 2,
+          ),
+        ),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 20,
+          style: TextStyle(
+            color: AppTheme.hudText,
+            fontSize: 14,
+            fontFamily: 'monospace',
+          ),
+          cursorColor: AppTheme.hudAccent,
+          decoration: InputDecoration(
+            counterStyle: TextStyle(
+              color: AppTheme.hudText.withValues(alpha: 0.3),
+              fontFamily: 'monospace',
+              fontSize: 10,
+            ),
+            enabledBorder: UnderlineInputBorder(
+              borderSide: BorderSide(
+                color: AppTheme.hudText.withValues(alpha: 0.2),
+              ),
+            ),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: AppTheme.hudAccent),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(
+              'CANCEL',
+              style: TextStyle(
+                color: AppTheme.hudText.withValues(alpha: 0.5),
+                fontFamily: 'monospace',
+                fontSize: 12,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              final name = controller.text.trim();
+              if (name.isNotEmpty) {
+                Navigator.of(context).pop(name);
+              }
+            },
+            child: Text(
+              'SAVE',
+              style: TextStyle(
+                color: AppTheme.hudAccent,
+                fontFamily: 'monospace',
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null && result != account.name && context.mounted) {
+      final updateResult = await ref.read(accountProvider.notifier).updateName(result);
+      if (!updateResult.isSuccess && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              updateResult.error ?? 'Failed to update name',
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ),
+            backgroundColor: Colors.red.shade900,
+          ),
+        );
+      }
+    }
   }
 }
 

@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import '../domain/guest_name_generator.dart';
 import '../domain/user_account.dart';
 
 /// Result wrapper for auth operations.
@@ -63,14 +64,54 @@ class AuthService {
   Future<AuthResult> _doSignInAsGuest() async {
     try {
       if (_auth.currentUser != null) {
-        return AuthResult.success(UserAccount.fromFirebaseUser(_auth.currentUser!));
+        final user = _auth.currentUser!;
+        // Backfill a display name for existing guest accounts that don't
+        // have one yet (created before the name generator was added).
+        if (user.isAnonymous && (user.displayName == null || user.displayName!.isEmpty)) {
+          await user.updateDisplayName(GuestNameGenerator.generate());
+          await user.reload();
+        }
+        return AuthResult.success(
+          UserAccount.fromFirebaseUser(_auth.currentUser!),
+        );
       }
       final credential = await _auth.signInAnonymously();
-      return AuthResult.success(UserAccount.fromFirebaseUser(credential.user!));
+      final user = credential.user!;
+
+      // Assign a random display name to new guest accounts.
+      await user.updateDisplayName(GuestNameGenerator.generate());
+      await user.reload();
+
+      return AuthResult.success(
+        UserAccount.fromFirebaseUser(_auth.currentUser!),
+      );
     } on FirebaseAuthException catch (e) {
       return AuthResult.failure(e.message ?? 'Failed to sign in as guest');
     } catch (e) {
       return AuthResult.failure('Failed to sign in as guest: $e');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Display Name
+  // ---------------------------------------------------------------------------
+
+  /// Updates the current user's display name.
+  Future<AuthResult> updateDisplayName(String name) async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) {
+        return const AuthResult.failure('No user is signed in');
+      }
+      await user.updateDisplayName(name);
+      await user.reload();
+      return AuthResult.success(
+        UserAccount.fromFirebaseUser(_auth.currentUser!),
+      );
+    } on FirebaseAuthException catch (e) {
+      return AuthResult.failure(e.message ?? 'Failed to update name');
+    } catch (e) {
+      return AuthResult.failure('Failed to update name: $e');
     }
   }
 
