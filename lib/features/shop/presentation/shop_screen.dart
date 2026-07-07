@@ -88,7 +88,12 @@ const _products = <_ShopProduct>[
 /// Displays purchasable lives and hints. Tapping "BUY" immediately adds
 /// items to the inventory — no real payment is processed.
 class ShopScreen extends ConsumerWidget {
-  const ShopScreen({super.key});
+  const ShopScreen({super.key, this.showBackButton = false});
+
+  /// When true, a back button is shown in the header (e.g. when pushed
+  /// from the game screen). When false (default), the screen is shown
+  /// as a tab in the bottom navigation bar.
+  final bool showBackButton;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -107,19 +112,55 @@ class ShopScreen extends ConsumerWidget {
             // Header
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.only(top: 24, bottom: 8),
-                child: Center(
-                  child: Text(
-                    'SHOP',
-                    style: TextStyle(
-                      color: AppTheme.hudAccent,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'monospace',
-                      letterSpacing: 4,
-                    ),
-                  ),
-                ),
+                padding: const EdgeInsets.only(top: 24, bottom: 8, left: 20, right: 20),
+                child: showBackButton
+                    ? Row(
+                        children: [
+                          GestureDetector(
+                            onTap: () => Navigator.of(context).pop(),
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: AppTheme.hudText.withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: AppTheme.hudText.withValues(alpha: 0.1),
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.arrow_back,
+                                size: 20,
+                                color: AppTheme.hudText.withValues(alpha: 0.7),
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            'SHOP',
+                            style: TextStyle(
+                              color: AppTheme.hudAccent,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              fontFamily: 'monospace',
+                              letterSpacing: 4,
+                            ),
+                          ),
+                          const Spacer(),
+                          const SizedBox(width: 36),
+                        ],
+                      )
+                    : Center(
+                        child: Text(
+                          'SHOP',
+                          style: TextStyle(
+                            color: AppTheme.hudAccent,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'monospace',
+                            letterSpacing: 4,
+                          ),
+                        ),
+                      ),
               ),
             ),
 

@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme.dart';
 import '../application/theme_provider.dart';
 
-/// Settings screen with theme color selection.
-class SettingsScreen extends ConsumerWidget {
-  const SettingsScreen({super.key});
+/// Full-screen theme picker, navigated to from the Settings screen.
+class ThemeScreen extends ConsumerWidget {
+  const ThemeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,33 +20,45 @@ class SettingsScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 24),
-              // Header
-              Center(
-                child: Text(
-                  'SETTINGS',
-                  style: TextStyle(
-                    color: AppTheme.hudAccent,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'monospace',
-                    letterSpacing: 4,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 32),
-              // Section label
-              Text(
-                'THEME',
-                style: TextStyle(
-                  color: AppTheme.hudText.withValues(alpha: 0.5),
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'monospace',
-                  letterSpacing: 3,
-                ),
-              ),
               const SizedBox(height: 12),
+              // Back button + header
+              Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.hudText.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AppTheme.hudText.withValues(alpha: 0.1),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.arrow_back,
+                        size: 20,
+                        color: AppTheme.hudText.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    'THEME',
+                    style: TextStyle(
+                      color: AppTheme.hudAccent,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 4,
+                    ),
+                  ),
+                  const Spacer(),
+                  // Invisible spacer to center the title
+                  const SizedBox(width: 36),
+                ],
+              ),
+              const SizedBox(height: 24),
               // Theme grid
               Expanded(
                 child: GridView.builder(

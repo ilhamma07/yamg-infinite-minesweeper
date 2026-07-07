@@ -128,7 +128,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
                   onBuy: () {
                     Navigator.of(
                       context,
-                    ).push(MaterialPageRoute<void>(builder: (_) => const ShopScreen()));
+                    ).push(MaterialPageRoute<void>(builder: (_) => const ShopScreen(showBackButton: true)));
                   },
                 ),
               ),

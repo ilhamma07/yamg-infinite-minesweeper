@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme.dart';
 import '../../../features/settings/application/theme_provider.dart';
+import '../../../features/settings/presentation/settings_screen.dart';
 import '../application/account_provider.dart';
 import '../application/auth_service.dart';
 import '../domain/user_account.dart';
@@ -19,7 +20,6 @@ class AccountScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(themeProvider);
-    final accountState = ref.watch(accountProvider);
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -44,23 +44,33 @@ class AccountScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 32),
-              // Content
-              Expanded(
-                child: accountState.when(
-                  loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (error, _) => _ErrorView(error: AuthService.userFriendlyError(error)),
-                  data: (account) {
-                    if (account == null) {
-                      return const _NotSignedInView();
-                    }
-                    return _AccountView(account: account);
-                  },
-                ),
-              ),
+              const Expanded(child: AccountBody()),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The inner content of the account screen, usable in combined views.
+class AccountBody extends ConsumerWidget {
+  const AccountBody({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(themeProvider);
+    final accountState = ref.watch(accountProvider);
+
+    return accountState.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => _ErrorView(error: AuthService.userFriendlyError(error)),
+      data: (account) {
+        if (account == null) {
+          return const _NotSignedInView();
+        }
+        return _AccountView(account: account);
+      },
     );
   }
 }
@@ -196,9 +206,20 @@ class _AccountView extends ConsumerWidget {
             ],
           ],
 
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
 
-          // Danger zone
+          // Theme settings
+          _SectionLabel(text: 'APPEARANCE'),
+          const SizedBox(height: 12),
+          _ThemeNavTile(
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ThemeScreen()),
+              );
+            },
+          ),
+
+          const SizedBox(height: 32),
           if (!account.isAnonymous) ...[
             _SectionLabel(text: 'ACTIONS'),
             const SizedBox(height: 12),
@@ -549,6 +570,65 @@ class _ActionButton extends StatelessWidget {
                 fontFamily: 'monospace',
                 letterSpacing: 2,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Navigation tile for the theme picker screen.
+class _ThemeNavTile extends StatelessWidget {
+  const _ThemeNavTile({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppTheme.hudAccent.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppTheme.hudText.withValues(alpha: 0.1)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.palette_outlined, size: 22, color: AppTheme.hudAccent),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'THEME',
+                    style: TextStyle(
+                      color: AppTheme.hudText,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Change game colors',
+                    style: TextStyle(
+                      color: AppTheme.hudText.withValues(alpha: 0.4),
+                      fontSize: 11,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right,
+              size: 20,
+              color: AppTheme.hudText.withValues(alpha: 0.3),
             ),
           ],
         ),
