@@ -75,10 +75,12 @@ class WorldGenerator {
     final h = _hash(x + 49979, y + 86969);
     if ((h % 100) >= kPowerUpChance) return null;
 
-    // Distribute among the 3 types using another hash channel
+    // Weighted distribution: doubleScore (50%) > hint (30%) > extraLife (20%).
     final typeHash = _hash(x + 15731, y + 78929);
-    final typeIndex = typeHash % PowerUpType.values.length;
-    return PowerUpType.values[typeIndex];
+    final bucket = typeHash % 10;
+    if (bucket < 5) return PowerUpType.doubleScore;
+    if (bucket < 8) return PowerUpType.hint;
+    return PowerUpType.extraLife;
   }
 
   /// Create a copy with a different safe center.
