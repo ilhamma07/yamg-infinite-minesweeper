@@ -134,22 +134,13 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
                   icon: const Icon(Icons.home_outlined, size: 20),
                   label: const Text(
                     'HOME',
-                    style: TextStyle(
-                      letterSpacing: 3,
-                      fontFamily: 'monospace',
-                    ),
+                    style: TextStyle(letterSpacing: 3, fontFamily: 'monospace'),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.hudText,
-                    side: BorderSide(
-                      color: AppTheme.hudText.withValues(alpha: 0.3),
-                      width: 1.5,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    side: BorderSide(color: AppTheme.hudText.withValues(alpha: 0.3), width: 1.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -161,20 +152,13 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
                   icon: const Icon(Icons.refresh, size: 20),
                   label: const Text(
                     'RESTART',
-                    style: TextStyle(
-                      letterSpacing: 3,
-                      fontFamily: 'monospace',
-                    ),
+                    style: TextStyle(letterSpacing: 3, fontFamily: 'monospace'),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.hudAccent,
-                    side: BorderSide(
-                        color: AppTheme.hudAccent, width: 1.5),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    side: BorderSide(color: AppTheme.hudAccent, width: 1.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],

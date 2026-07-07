@@ -41,19 +41,13 @@ class PauseMenuOverlay extends ConsumerWidget {
                 icon: const Icon(Icons.play_arrow, size: 20),
                 label: const Text(
                   'RESUME',
-                  style: TextStyle(
-                    letterSpacing: 3,
-                    fontFamily: 'monospace',
-                  ),
+                  style: TextStyle(letterSpacing: 3, fontFamily: 'monospace'),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppTheme.hudAccent,
                   side: BorderSide(color: AppTheme.hudAccent, width: 1.5),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 24, vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
               ),
             ),
@@ -67,22 +61,13 @@ class PauseMenuOverlay extends ConsumerWidget {
                 icon: const Icon(Icons.home_outlined, size: 20),
                 label: const Text(
                   'HOME',
-                  style: TextStyle(
-                    letterSpacing: 3,
-                    fontFamily: 'monospace',
-                  ),
+                  style: TextStyle(letterSpacing: 3, fontFamily: 'monospace'),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppTheme.hudText,
-                  side: BorderSide(
-                    color: AppTheme.hudText.withValues(alpha: 0.3),
-                    width: 1.5,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 24, vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  side: BorderSide(color: AppTheme.hudText.withValues(alpha: 0.3), width: 1.5),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
               ),
             ),
@@ -100,22 +85,13 @@ class PauseMenuOverlay extends ConsumerWidget {
                 icon: const Icon(Icons.refresh, size: 20),
                 label: const Text(
                   'RESTART',
-                  style: TextStyle(
-                    letterSpacing: 3,
-                    fontFamily: 'monospace',
-                  ),
+                  style: TextStyle(letterSpacing: 3, fontFamily: 'monospace'),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppTheme.gameOverText,
-                  side: BorderSide(
-                    color: AppTheme.gameOverText.withValues(alpha: 0.5),
-                    width: 1.5,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 24, vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  side: BorderSide(color: AppTheme.gameOverText.withValues(alpha: 0.5), width: 1.5),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
               ),
             ),
@@ -132,11 +108,7 @@ class PauseMenuOverlay extends ConsumerWidget {
 
     // Only save if the game is in progress and has started
     if (game.isPlaying && game.hasStarted) {
-      await ref.read(saveGameProvider.notifier).save(
-            game: game,
-            score: score,
-            camera: camera,
-          );
+      await ref.read(saveGameProvider.notifier).save(game: game, score: score, camera: camera);
     }
 
     if (context.mounted) {

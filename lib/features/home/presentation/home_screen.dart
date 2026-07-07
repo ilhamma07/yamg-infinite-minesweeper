@@ -67,9 +67,7 @@ class HomeScreen extends ConsumerWidget {
             Text(
               highScore > 0 ? '$highScore' : '---',
               style: TextStyle(
-                color: highScore > 0
-                    ? AppTheme.hudScore
-                    : AppTheme.hudText.withValues(alpha: 0.3),
+                color: highScore > 0 ? AppTheme.hudScore : AppTheme.hudText.withValues(alpha: 0.3),
                 fontSize: 48,
                 fontWeight: FontWeight.bold,
                 fontFamily: 'monospace',
@@ -89,9 +87,7 @@ class HomeScreen extends ConsumerWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.hudAccent,
                     foregroundColor: AppTheme.background,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     elevation: 0,
                   ),
                   child: const Text(
@@ -113,13 +109,8 @@ class HomeScreen extends ConsumerWidget {
                   onPressed: () => _startNewGame(context, ref),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.hudText,
-                    side: BorderSide(
-                      color: AppTheme.hudText.withValues(alpha: 0.3),
-                      width: 1.5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    side: BorderSide(color: AppTheme.hudText.withValues(alpha: 0.3), width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   child: const Text(
                     'NEW GAME',
@@ -144,9 +135,7 @@ class HomeScreen extends ConsumerWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.hudAccent,
                     foregroundColor: AppTheme.background,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     elevation: 0,
                   ),
                   child: const Text(
@@ -170,11 +159,7 @@ class HomeScreen extends ConsumerWidget {
     ref.read(gameProvider.notifier).restart();
     ref.read(cameraProvider.notifier).reset();
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const GameScreen(),
-      ),
-    );
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
   }
 
   Future<void> _continueGame(BuildContext context, WidgetRef ref) async {
@@ -191,10 +176,6 @@ class HomeScreen extends ConsumerWidget {
     ref.read(scoreProvider.notifier).loadState(saved.score);
     ref.read(cameraProvider.notifier).loadState(saved.camera);
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const GameScreen(),
-      ),
-    );
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
   }
 }

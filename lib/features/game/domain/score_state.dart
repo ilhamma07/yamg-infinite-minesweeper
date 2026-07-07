@@ -49,32 +49,29 @@ class ScoreState {
     double? lastRiskMultiplier,
     int? lastRevealTimeMs,
     int? correctFlags,
-  }) =>
-      ScoreState(
-        totalScore: totalScore ?? this.totalScore,
-        lastDistanceMultiplier:
-            lastDistanceMultiplier ?? this.lastDistanceMultiplier,
-        lastSpeedMultiplier: lastSpeedMultiplier ?? this.lastSpeedMultiplier,
-        lastRiskMultiplier: lastRiskMultiplier ?? this.lastRiskMultiplier,
-        lastRevealTimeMs: lastRevealTimeMs ?? this.lastRevealTimeMs,
-        correctFlags: correctFlags ?? this.correctFlags,
-      );
+  }) => ScoreState(
+    totalScore: totalScore ?? this.totalScore,
+    lastDistanceMultiplier: lastDistanceMultiplier ?? this.lastDistanceMultiplier,
+    lastSpeedMultiplier: lastSpeedMultiplier ?? this.lastSpeedMultiplier,
+    lastRiskMultiplier: lastRiskMultiplier ?? this.lastRiskMultiplier,
+    lastRevealTimeMs: lastRevealTimeMs ?? this.lastRevealTimeMs,
+    correctFlags: correctFlags ?? this.correctFlags,
+  );
 
   String toJson() => jsonEncode({
-        'totalScore': totalScore,
-        'lastDistanceMultiplier': lastDistanceMultiplier,
-        'lastSpeedMultiplier': lastSpeedMultiplier,
-        'lastRiskMultiplier': lastRiskMultiplier,
-        'lastRevealTimeMs': lastRevealTimeMs,
-        'correctFlags': correctFlags,
-      });
+    'totalScore': totalScore,
+    'lastDistanceMultiplier': lastDistanceMultiplier,
+    'lastSpeedMultiplier': lastSpeedMultiplier,
+    'lastRiskMultiplier': lastRiskMultiplier,
+    'lastRevealTimeMs': lastRevealTimeMs,
+    'correctFlags': correctFlags,
+  });
 
   factory ScoreState.fromJson(String jsonStr) {
     final json = jsonDecode(jsonStr) as Map<String, dynamic>;
     return ScoreState(
       totalScore: (json['totalScore'] as num).toDouble(),
-      lastDistanceMultiplier:
-          (json['lastDistanceMultiplier'] as num).toDouble(),
+      lastDistanceMultiplier: (json['lastDistanceMultiplier'] as num).toDouble(),
       lastSpeedMultiplier: (json['lastSpeedMultiplier'] as num).toDouble(),
       lastRiskMultiplier: (json['lastRiskMultiplier'] as num).toDouble(),
       lastRevealTimeMs: json['lastRevealTimeMs'] as int,

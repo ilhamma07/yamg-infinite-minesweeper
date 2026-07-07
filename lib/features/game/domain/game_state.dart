@@ -3,10 +3,7 @@ import 'dart:convert';
 import 'cell_state.dart';
 
 /// Overall game status.
-enum GameStatus {
-  playing,
-  gameOver,
-}
+enum GameStatus { playing, gameOver }
 
 /// Immutable top-level game state.
 class GameState {
@@ -70,18 +67,17 @@ class GameState {
     int? doubleScoreLeft,
     Set<String>? collectedPowerUps,
     int? lifeSavedCount,
-  }) =>
-      GameState(
-        seed: seed ?? this.seed,
-        status: status ?? this.status,
-        revealedCells: revealedCells ?? this.revealedCells,
-        totalRevealed: totalRevealed ?? this.totalRevealed,
-        safeCenterX: safeCenterX ?? this.safeCenterX,
-        safeCenterY: safeCenterY ?? this.safeCenterY,
-        doubleScoreLeft: doubleScoreLeft ?? this.doubleScoreLeft,
-        collectedPowerUps: collectedPowerUps ?? this.collectedPowerUps,
-        lifeSavedCount: lifeSavedCount ?? this.lifeSavedCount,
-      );
+  }) => GameState(
+    seed: seed ?? this.seed,
+    status: status ?? this.status,
+    revealedCells: revealedCells ?? this.revealedCells,
+    totalRevealed: totalRevealed ?? this.totalRevealed,
+    safeCenterX: safeCenterX ?? this.safeCenterX,
+    safeCenterY: safeCenterY ?? this.safeCenterY,
+    doubleScoreLeft: doubleScoreLeft ?? this.doubleScoreLeft,
+    collectedPowerUps: collectedPowerUps ?? this.collectedPowerUps,
+    lifeSavedCount: lifeSavedCount ?? this.lifeSavedCount,
+  );
 
   String toJson() {
     final cellList = revealedCells.values.map((c) => c.toJson()).toList();
@@ -112,8 +108,7 @@ class GameState {
       safeCenterX: json['safeCenterX'] as int,
       safeCenterY: json['safeCenterY'] as int,
       doubleScoreLeft: (json['doubleScoreLeft'] as int?) ?? 0,
-      collectedPowerUps:
-          collected?.map((e) => e as String).toSet() ?? const {},
+      collectedPowerUps: collected?.map((e) => e as String).toSet() ?? const {},
     );
   }
 }

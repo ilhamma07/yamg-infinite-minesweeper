@@ -31,53 +31,49 @@ class CellState {
 
   /// Create a revealed copy of this cell.
   CellState reveal() => CellState(
-        x: x,
-        y: y,
-        status: isMine ? CellStatus.mine : CellStatus.revealed,
-        adjacentMines: adjacentMines,
-        isMine: isMine,
-      );
+    x: x,
+    y: y,
+    status: isMine ? CellStatus.mine : CellStatus.revealed,
+    adjacentMines: adjacentMines,
+    isMine: isMine,
+  );
 
   /// Create a flagged copy of this cell.
   CellState toggleFlag() => CellState(
-        x: x,
-        y: y,
-        status: status == CellStatus.flagged ? CellStatus.hidden : CellStatus.flagged,
-        adjacentMines: adjacentMines,
-        isMine: isMine,
-      );
+    x: x,
+    y: y,
+    status: status == CellStatus.flagged ? CellStatus.hidden : CellStatus.flagged,
+    adjacentMines: adjacentMines,
+    isMine: isMine,
+  );
 
-  CellState copyWith({
-    CellStatus? status,
-    int? adjacentMines,
-  }) =>
-      CellState(
-        x: x,
-        y: y,
-        status: status ?? this.status,
-        adjacentMines: adjacentMines ?? this.adjacentMines,
-        isMine: isMine,
-      );
+  CellState copyWith({CellStatus? status, int? adjacentMines}) => CellState(
+    x: x,
+    y: y,
+    status: status ?? this.status,
+    adjacentMines: adjacentMines ?? this.adjacentMines,
+    isMine: isMine,
+  );
 
   /// Unique key for storing in maps.
   static String key(int x, int y) => '$x,$y';
   String get cellKey => key(x, y);
 
   Map<String, dynamic> toJson() => {
-        'x': x,
-        'y': y,
-        's': status.index,
-        'a': adjacentMines,
-        'm': isMine,
-      };
+    'x': x,
+    'y': y,
+    's': status.index,
+    'a': adjacentMines,
+    'm': isMine,
+  };
 
   factory CellState.fromJson(Map<String, dynamic> json) => CellState(
-        x: json['x'] as int,
-        y: json['y'] as int,
-        status: CellStatus.values[json['s'] as int],
-        adjacentMines: json['a'] as int,
-        isMine: json['m'] as bool,
-      );
+    x: json['x'] as int,
+    y: json['y'] as int,
+    status: CellStatus.values[json['s'] as int],
+    adjacentMines: json['a'] as int,
+    isMine: json['m'] as bool,
+  );
 
   @override
   bool operator ==(Object other) =>

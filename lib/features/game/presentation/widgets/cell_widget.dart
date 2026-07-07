@@ -31,16 +31,13 @@ class CellWidget extends StatelessWidget {
   final VoidCallback onLongPress;
 
   bool get _isRevealed =>
-      cellState?.status == CellStatus.revealed ||
-      cellState?.status == CellStatus.mine;
+      cellState?.status == CellStatus.revealed || cellState?.status == CellStatus.mine;
 
   bool get _isFlagged => cellState?.status == CellStatus.flagged;
   bool get _isMineRevealed => cellState?.status == CellStatus.mine;
 
   /// Whether this is a revealed numbered cell that can be chord-tapped.
-  bool get _isChordable =>
-      cellState?.status == CellStatus.revealed &&
-      cellState!.adjacentMines > 0;
+  bool get _isChordable => cellState?.status == CellStatus.revealed && cellState!.adjacentMines > 0;
 
   @override
   Widget build(BuildContext context) {
@@ -57,10 +54,7 @@ class CellWidget extends StatelessWidget {
         decoration: BoxDecoration(
           color: _backgroundColor,
           borderRadius: BorderRadius.circular(cellSize * 0.1),
-          border: Border.all(
-            color: _borderColor,
-            width: cellSize * 0.02,
-          ),
+          border: Border.all(color: _borderColor, width: cellSize * 0.02),
         ),
         child: Center(child: _buildContent()),
       ),
@@ -83,19 +77,11 @@ class CellWidget extends StatelessWidget {
 
   Widget? _buildContent() {
     if (_isMineRevealed) {
-      return Icon(
-        Icons.close,
-        color: Colors.white,
-        size: cellSize * 0.45,
-      );
+      return Icon(Icons.close, color: Colors.white, size: cellSize * 0.45);
     }
 
     if (_isFlagged) {
-      return Icon(
-        Icons.flag,
-        color: Colors.amber,
-        size: cellSize * 0.4,
-      );
+      return Icon(Icons.flag, color: Colors.amber, size: cellSize * 0.4);
     }
 
     if (_isRevealed && cellState!.adjacentMines > 0) {

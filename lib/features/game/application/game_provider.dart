@@ -10,9 +10,7 @@ import 'save_game_provider.dart';
 import 'score_provider.dart';
 
 /// Provides the current game state and exposes actions for revealing cells.
-final gameProvider = StateNotifierProvider<GameNotifier, GameState>((ref) {
-  return GameNotifier(ref);
-});
+final gameProvider = NotifierProvider<GameNotifier, GameState>(GameNotifier.new);
 
 /// Provides the world generator for the current game.
 ///
@@ -20,28 +18,20 @@ final gameProvider = StateNotifierProvider<GameNotifier, GameState>((ref) {
 /// its own internal [WorldGenerator] to avoid a circular dependency.
 final worldGeneratorProvider = Provider<WorldGenerator>((ref) {
   final game = ref.watch(gameProvider);
-  return WorldGenerator(
-    game.seed,
-    safeCenterX: game.safeCenterX,
-    safeCenterY: game.safeCenterY,
-  );
+  return WorldGenerator(game.seed, safeCenterX: game.safeCenterX, safeCenterY: game.safeCenterY);
 });
 
-class GameNotifier extends StateNotifier<GameState> {
-  GameNotifier._(this._ref, int seed)
-      : _world = WorldGenerator(seed),
-        super(GameState(seed: seed));
-
-  factory GameNotifier(Ref ref) {
-    final seed = DateTime.now().millisecondsSinceEpoch;
-    return GameNotifier._(ref, seed);
-  }
-
-  final Ref _ref;
-
+class GameNotifier extends Notifier<GameState> {
   /// Internal world generator — NOT read from worldGeneratorProvider
   /// to avoid a circular dependency.
-  WorldGenerator _world;
+  late WorldGenerator _world;
+
+  @override
+  GameState build() {
+    final seed = DateTime.now().millisecondsSinceEpoch;
+    _world = WorldGenerator(seed);
+    return GameState(seed: seed);
+  }
 
   // ─────────────────────────────────────────────────────────────
   //  Shared helpers for power-up collection and scoring
@@ -49,8 +39,7 @@ class GameNotifier extends StateNotifier<GameState> {
 
   /// Collect power-ups from newly revealed cells and return updated tallies.
   /// Hints and lives are routed to the persistent [inventoryProvider].
-  ({int doubleLeft, Set<String> collected})
-      _collectPowerUps(
+  ({int doubleLeft, Set<String> collected}) _collectPowerUps(
     List<RevealedCellInfo> revealed, {
     required int doubleLeft,
     required Set<String> collected,
@@ -77,25 +66,21 @@ class GameNotifier extends StateNotifier<GameState> {
     }
     // Persist hint/life gains to inventory
     if (addedHints > 0) {
-      _ref.read(inventoryProvider.notifier).addHints(addedHints);
+      ref.read(inventoryProvider.notifier).addHints(addedHints);
     }
     if (addedLives > 0) {
-      _ref.read(inventoryProvider.notifier).addLives(addedLives);
+      ref.read(inventoryProvider.notifier).addLives(addedLives);
     }
-    return (
-      doubleLeft: doubleLeft,
-      collected: newCollected,
-    );
+    return (doubleLeft: doubleLeft, collected: newCollected);
   }
 
   /// Apply scoring for revealed cells and decrement double-score counter.
   /// Must be called AFTER state has been updated with new power-up tallies.
   void _applyRevealScoring(List<RevealedCellInfo> revealed) {
     if (revealed.isEmpty) return;
-    _ref.read(scoreProvider.notifier).onCellsRevealed(
-          revealed,
-          doubleScore: state.isDoubleScoreActive,
-        );
+    ref
+        .read(scoreProvider.notifier)
+        .onCellsRevealed(revealed, doubleScore: state.isDoubleScoreActive);
     if (state.doubleScoreLeft > 0) {
       state = state.copyWith(doubleScoreLeft: state.doubleScoreLeft - 1);
     }
@@ -126,17 +111,14 @@ class GameNotifier extends StateNotifier<GameState> {
     final existing = state.revealedCells[key];
 
     // --- Chord reveal on already-revealed numbered cell ---
-    if (existing != null &&
-        existing.status == CellStatus.revealed &&
-        existing.adjacentMines > 0) {
+    if (existing != null && existing.status == CellStatus.revealed && existing.adjacentMines > 0) {
       _chordReveal(x, y, existing.adjacentMines);
       return;
     }
 
     // Skip if already revealed or is a mine
     if (existing != null &&
-        (existing.status == CellStatus.revealed ||
-         existing.status == CellStatus.mine)) {
+        (existing.status == CellStatus.revealed || existing.status == CellStatus.mine)) {
       return;
     }
 
@@ -147,7 +129,7 @@ class GameNotifier extends StateNotifier<GameState> {
 
     if (cell.isMine) {
       // Use extra life if available
-      final inv = _ref.read(inventoryProvider);
+      final inv = ref.read(inventoryProvider);
       if (inv.lives > 0) {
         _consumeLife(cell);
       } else {
@@ -164,11 +146,7 @@ class GameNotifier extends StateNotifier<GameState> {
       _floodFill(x, y, newCells, revealed);
     } else {
       newCells[key] = cell.reveal();
-      revealed.add(RevealedCellInfo(
-        x: x,
-        y: y,
-        adjacentMines: cell.adjacentMines,
-      ));
+      revealed.add(RevealedCellInfo(x: x, y: y, adjacentMines: cell.adjacentMines));
     }
 
     // Collect power-ups from newly revealed cells
@@ -217,8 +195,8 @@ class GameNotifier extends StateNotifier<GameState> {
     final newSeed = DateTime.now().millisecondsSinceEpoch;
     _world = WorldGenerator(newSeed);
     state = GameState(seed: newSeed);
-    _ref.read(scoreProvider.notifier).reset();
-    _ref.read(saveGameProvider.notifier).clear();
+    ref.read(scoreProvider.notifier).reset();
+    ref.read(saveGameProvider.notifier).clear();
   }
 
   /// Load a previously saved game state.
@@ -235,7 +213,7 @@ class GameNotifier extends StateNotifier<GameState> {
   /// revealed cell at the frontier. Returns the hinted cell coordinates,
   /// or null if no hint was available.
   (int, int)? useHint() {
-    final inv = _ref.read(inventoryProvider);
+    final inv = ref.read(inventoryProvider);
     if (!state.isPlaying || inv.hints <= 0) return null;
 
     // Find all hidden cells adjacent to revealed cells that are safe
@@ -260,9 +238,7 @@ class GameNotifier extends StateNotifier<GameState> {
     if (candidates.isEmpty) return null;
 
     // Pick a well-distributed candidate using the world hash
-    final idx =
-        _world.hash(state.totalRevealed, candidates.length) %
-            candidates.length;
+    final idx = _world.hash(state.totalRevealed, candidates.length) % candidates.length;
     final (hx, hy) = candidates[idx];
 
     // Reveal the hinted cell
@@ -274,15 +250,11 @@ class GameNotifier extends StateNotifier<GameState> {
       _floodFill(hx, hy, newCells, revealed);
     } else {
       newCells[CellState.key(hx, hy)] = hintCell.reveal();
-      revealed.add(RevealedCellInfo(
-        x: hx,
-        y: hy,
-        adjacentMines: hintCell.adjacentMines,
-      ));
+      revealed.add(RevealedCellInfo(x: hx, y: hy, adjacentMines: hintCell.adjacentMines));
     }
 
     // Collect power-ups from revealed cells and consume one hint
-    _ref.read(inventoryProvider.notifier).useHint();
+    ref.read(inventoryProvider.notifier).useHint();
     final pu = _collectPowerUps(
       revealed,
       doubleLeft: state.doubleScoreLeft,
@@ -308,11 +280,10 @@ class GameNotifier extends StateNotifier<GameState> {
   /// Consume one life and flag the mine cell instead of ending the game.
   /// If the mine cell has a power-up, collect it as a reward for surviving.
   void _consumeLife(CellState mineCell) {
-    _ref.read(inventoryProvider.notifier).useLife();
+    ref.read(inventoryProvider.notifier).useLife();
     final newCells = Map<String, CellState>.from(state.revealedCells);
     // Auto-flag the mine so the player can see it
-    newCells[mineCell.cellKey] =
-        mineCell.copyWith(status: CellStatus.flagged);
+    newCells[mineCell.cellKey] = mineCell.copyWith(status: CellStatus.flagged);
 
     // Collect power-up on this mine cell (if any) as reward for surviving
     final cellKey = mineCell.cellKey;
@@ -324,9 +295,9 @@ class GameNotifier extends StateNotifier<GameState> {
         collected.add(cellKey);
         switch (pu) {
           case PowerUpType.hint:
-            _ref.read(inventoryProvider.notifier).addHints(1);
+            ref.read(inventoryProvider.notifier).addHints(1);
           case PowerUpType.extraLife:
-            _ref.read(inventoryProvider.notifier).addLives(1);
+            ref.read(inventoryProvider.notifier).addLives(1);
           case PowerUpType.doubleScore:
             doubleLeft += kDoubleScoreDuration;
         }
@@ -418,7 +389,7 @@ class GameNotifier extends StateNotifier<GameState> {
 
     // Handle mines — use lives if available, otherwise game over
     for (final (mx, my) in mines) {
-      final inv = _ref.read(inventoryProvider);
+      final inv = ref.read(inventoryProvider);
       if (inv.lives > 0) {
         _consumeLife(_world.generateCell(mx, my));
       } else {
@@ -441,11 +412,7 @@ class GameNotifier extends StateNotifier<GameState> {
         final nKey = CellState.key(nx, ny);
         if (newCells[nKey]?.status != CellStatus.revealed) {
           newCells[nKey] = cell.reveal();
-          revealed.add(RevealedCellInfo(
-            x: nx,
-            y: ny,
-            adjacentMines: cell.adjacentMines,
-          ));
+          revealed.add(RevealedCellInfo(x: nx, y: ny, adjacentMines: cell.adjacentMines));
         }
       }
     }
@@ -492,11 +459,7 @@ class GameNotifier extends StateNotifier<GameState> {
       if (cell.isMine) continue;
 
       cells[key] = cell.reveal();
-      revealed.add(RevealedCellInfo(
-        x: x,
-        y: y,
-        adjacentMines: cell.adjacentMines,
-      ));
+      revealed.add(RevealedCellInfo(x: x, y: y, adjacentMines: cell.adjacentMines));
 
       if (cell.adjacentMines == 0) {
         for (final (dx, dy) in kNeighborOffsets) {
@@ -543,15 +506,12 @@ class GameNotifier extends StateNotifier<GameState> {
 
     // Award flag bonus before game over so it's included in final score.
     if (correctFlags > 0) {
-      _ref.read(scoreProvider.notifier).awardFlagBonus(correctFlags);
+      ref.read(scoreProvider.notifier).awardFlagBonus(correctFlags);
     }
 
-    state = state.copyWith(
-      status: GameStatus.gameOver,
-      revealedCells: newCells,
-    );
+    state = state.copyWith(status: GameStatus.gameOver, revealedCells: newCells);
 
     // Clear any saved game — this run is over.
-    _ref.read(saveGameProvider.notifier).clear();
+    ref.read(saveGameProvider.notifier).clear();
   }
 }

@@ -47,12 +47,8 @@ class AccountScreen extends ConsumerWidget {
               // Content
               Expanded(
                 child: accountState.when(
-                  loading: () => const Center(
-                    child: CircularProgressIndicator(),
-                  ),
-                  error: (error, _) => _ErrorView(
-                    error: AuthService.userFriendlyError(error),
-                  ),
+                  loading: () => const Center(child: CircularProgressIndicator()),
+                  error: (error, _) => _ErrorView(error: AuthService.userFriendlyError(error)),
                   data: (account) {
                     if (account == null) {
                       return const _NotSignedInView();
@@ -80,11 +76,7 @@ class _NotSignedInView extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.person_off_outlined,
-            size: 48,
-            color: AppTheme.hudText.withValues(alpha: 0.3),
-          ),
+          Icon(Icons.person_off_outlined, size: 48, color: AppTheme.hudText.withValues(alpha: 0.3)),
           const SizedBox(height: 16),
           Text(
             'Not signed in',
@@ -128,9 +120,7 @@ class _AccountView extends ConsumerWidget {
           _SectionLabel(text: 'STATUS'),
           const SizedBox(height: 12),
           _InfoTile(
-            icon: account.isAnonymous
-                ? Icons.person_outline
-                : Icons.verified_user_outlined,
+            icon: account.isAnonymous ? Icons.person_outline : Icons.verified_user_outlined,
             label: account.isAnonymous ? 'Guest Account' : 'Linked Account',
             subtitle: account.isAnonymous
                 ? 'Link an account to save your progress'
@@ -291,10 +281,7 @@ class _AccountView extends ConsumerWidget {
   void _showError(BuildContext context, String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          message,
-          style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-        ),
+        content: Text(message, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
         backgroundColor: Colors.red.shade900,
       ),
     );
@@ -311,9 +298,7 @@ class _AccountView extends ConsumerWidget {
         backgroundColor: AppTheme.background,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: AppTheme.hudText.withValues(alpha: 0.2),
-          ),
+          side: BorderSide(color: AppTheme.hudText.withValues(alpha: 0.2)),
         ),
         title: Text(
           title,
@@ -382,10 +367,7 @@ class _UserHeader extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: AppTheme.hudAccent.withValues(alpha: 0.15),
-              border: Border.all(
-                color: AppTheme.hudAccent.withValues(alpha: 0.4),
-                width: 2,
-              ),
+              border: Border.all(color: AppTheme.hudAccent.withValues(alpha: 0.4), width: 2),
             ),
             child: account.photoUrl != null
                 ? ClipOval(
@@ -480,9 +462,7 @@ class _InfoTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.hudAccent.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: AppTheme.hudText.withValues(alpha: 0.1),
-        ),
+        border: Border.all(color: AppTheme.hudText.withValues(alpha: 0.1)),
       ),
       child: Row(
         children: [
@@ -543,9 +523,7 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isDestructive
-        ? Colors.red.withValues(alpha: 0.8)
-        : AppTheme.hudAccent;
+    final color = isDestructive ? Colors.red.withValues(alpha: 0.8) : AppTheme.hudAccent;
 
     return GestureDetector(
       onTap: onTap,
@@ -555,9 +533,7 @@ class _ActionButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: color.withValues(alpha: 0.3),
-          ),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -593,11 +569,7 @@ class _ErrorView extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.error_outline,
-            size: 48,
-            color: Colors.red.withValues(alpha: 0.5),
-          ),
+          Icon(Icons.error_outline, size: 48, color: Colors.red.withValues(alpha: 0.5)),
           const SizedBox(height: 16),
           Text(
             error,

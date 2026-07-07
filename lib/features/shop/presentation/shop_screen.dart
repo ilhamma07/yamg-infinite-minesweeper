@@ -96,10 +96,8 @@ class ShopScreen extends ConsumerWidget {
     // Rebuild on theme change.
     ref.watch(themeProvider);
 
-    final liveProducts =
-        _products.where((p) => p.type == _ProductType.lives).toList();
-    final hintProducts =
-        _products.where((p) => p.type == _ProductType.hints).toList();
+    final liveProducts = _products.where((p) => p.type == _ProductType.lives).toList();
+    final hintProducts = _products.where((p) => p.type == _ProductType.hints).toList();
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -127,10 +125,7 @@ class ShopScreen extends ConsumerWidget {
 
             // Current inventory banner
             SliverToBoxAdapter(
-              child: _InventoryBanner(
-                lives: inventory.lives,
-                hints: inventory.hints,
-              ),
+              child: _InventoryBanner(lives: inventory.lives, hints: inventory.hints),
             ),
 
             // Lives section
@@ -197,11 +192,7 @@ class ShopScreen extends ConsumerWidget {
     );
   }
 
-  void _mockPurchase(
-    BuildContext context,
-    WidgetRef ref,
-    _ShopProduct product,
-  ) {
+  void _mockPurchase(BuildContext context, WidgetRef ref, _ShopProduct product) {
     final notifier = ref.read(inventoryProvider.notifier);
     switch (product.type) {
       case _ProductType.lives:
@@ -226,9 +217,7 @@ class ShopScreen extends ConsumerWidget {
               ? AppTheme.powerUpLife
               : AppTheme.powerUpHint,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -254,10 +243,7 @@ class _InventoryBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.hudBackground,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppTheme.hudText.withValues(alpha: 0.15),
-          width: 1,
-        ),
+        border: Border.all(color: AppTheme.hudText.withValues(alpha: 0.15), width: 1),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -268,11 +254,7 @@ class _InventoryBanner extends StatelessWidget {
             label: 'LIVES',
             color: AppTheme.powerUpLife,
           ),
-          Container(
-            width: 1,
-            height: 32,
-            color: AppTheme.hudText.withValues(alpha: 0.15),
-          ),
+          Container(width: 1, height: 32, color: AppTheme.hudText.withValues(alpha: 0.15)),
           _InventoryItem(
             icon: Icons.lightbulb_outline,
             count: hints,
@@ -336,11 +318,7 @@ class _InventoryItem extends StatelessWidget {
 
 /// Section header with an icon and label.
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
+  const _SectionHeader({required this.icon, required this.label, required this.color});
 
   final IconData icon;
   final String label;
@@ -382,9 +360,7 @@ class _ProductCard extends StatelessWidget {
     final iconColor = product.type == _ProductType.lives
         ? AppTheme.powerUpLife
         : AppTheme.powerUpHint;
-    final icon = product.type == _ProductType.lives
-        ? Icons.favorite
-        : Icons.lightbulb_outline;
+    final icon = product.type == _ProductType.lives ? Icons.favorite : Icons.lightbulb_outline;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -415,9 +391,7 @@ class _ProductCard extends StatelessWidget {
                     color: iconColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Center(
-                    child: Icon(icon, color: iconColor, size: 22),
-                  ),
+                  child: Center(child: Icon(icon, color: iconColor, size: 22)),
                 ),
                 const SizedBox(width: 14),
 
@@ -441,10 +415,7 @@ class _ProductCard extends StatelessWidget {
                           if (product.isBestValue) ...[
                             const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
                                 color: AppTheme.hudAccent.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(4),
@@ -478,17 +449,11 @@ class _ProductCard extends StatelessWidget {
 
                 // Price / buy button
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
                     color: AppTheme.hudAccent.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: AppTheme.hudAccent.withValues(alpha: 0.4),
-                      width: 1,
-                    ),
+                    border: Border.all(color: AppTheme.hudAccent.withValues(alpha: 0.4), width: 1),
                   ),
                   child: Text(
                     product.price,

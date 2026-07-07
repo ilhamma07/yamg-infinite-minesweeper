@@ -3,11 +3,7 @@ import 'dart:ui';
 
 /// Immutable camera/viewport state for pan and zoom.
 class CameraState {
-  const CameraState({
-    this.offsetX = 0.0,
-    this.offsetY = 0.0,
-    this.zoom = 1.0,
-  });
+  const CameraState({this.offsetX = 0.0, this.offsetY = 0.0, this.zoom = 1.0});
 
   /// Camera offset in world coordinates (pixels before zoom).
   final double offsetX;
@@ -18,22 +14,13 @@ class CameraState {
 
   Offset get offset => Offset(offsetX, offsetY);
 
-  CameraState copyWith({
-    double? offsetX,
-    double? offsetY,
-    double? zoom,
-  }) =>
-      CameraState(
-        offsetX: offsetX ?? this.offsetX,
-        offsetY: offsetY ?? this.offsetY,
-        zoom: zoom ?? this.zoom,
-      );
+  CameraState copyWith({double? offsetX, double? offsetY, double? zoom}) => CameraState(
+    offsetX: offsetX ?? this.offsetX,
+    offsetY: offsetY ?? this.offsetY,
+    zoom: zoom ?? this.zoom,
+  );
 
-  String toJson() => jsonEncode({
-        'offsetX': offsetX,
-        'offsetY': offsetY,
-        'zoom': zoom,
-      });
+  String toJson() => jsonEncode({'offsetX': offsetX, 'offsetY': offsetY, 'zoom': zoom});
 
   factory CameraState.fromJson(String jsonStr) {
     final json = jsonDecode(jsonStr) as Map<String, dynamic>;

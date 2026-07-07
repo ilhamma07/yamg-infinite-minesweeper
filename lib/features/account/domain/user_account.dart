@@ -1,11 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
 /// Represents the linked provider types.
-enum AccountProvider {
-  anonymous,
-  google,
-  apple,
-}
+enum AccountProvider { anonymous, google, apple }
 
 /// Domain model wrapping a Firebase User into app-specific account info.
 class UserAccount {

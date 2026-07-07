@@ -14,11 +14,7 @@ import 'power_up.dart';
 /// This defaults to (0,0) but is set to the player's first reveal
 /// position at the start of each game.
 class WorldGenerator {
-  const WorldGenerator(
-    this.seed, {
-    this.safeCenterX = 0,
-    this.safeCenterY = 0,
-  });
+  const WorldGenerator(this.seed, {this.safeCenterX = 0, this.safeCenterY = 0});
 
   final int seed;
 
@@ -56,12 +52,7 @@ class WorldGenerator {
   CellState generateCell(int x, int y) {
     final mine = isMine(x, y);
     final adjacent = mine ? 0 : adjacentMineCount(x, y);
-    return CellState(
-      x: x,
-      y: y,
-      isMine: mine,
-      adjacentMines: adjacent,
-    );
+    return CellState(x: x, y: y, isMine: mine, adjacentMines: adjacent);
   }
 
   /// Deterministically check if a cell has a power-up.
@@ -109,13 +100,14 @@ class WorldGenerator {
     // Non-linear base density: gentle near origin, steep far away.
     final t = (distance / kMaxDensityDistance).clamp(0.0, 1.0);
     final curve = pow(t, kDensityCurveExponent).toDouble();
-    final baseDensity =
-        kBaseMinePercentage + curve * (kMaxMinePercentage - kBaseMinePercentage);
+    final baseDensity = kBaseMinePercentage + curve * (kMaxMinePercentage - kBaseMinePercentage);
 
     // Cluster bonus: localized density spikes that appear at distance.
     // Uses a secondary hash at a coarser grid scale to create "hotspots".
-    final clusterIntensity =
-        ((distance - kClusterOnsetDistance) / kMaxDensityDistance).clamp(0.0, 1.0);
+    final clusterIntensity = ((distance - kClusterOnsetDistance) / kMaxDensityDistance).clamp(
+      0.0,
+      1.0,
+    );
     double clusterBonus = 0.0;
     if (clusterIntensity > 0) {
       // Sample cluster noise at a coarser scale

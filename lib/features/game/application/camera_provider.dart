@@ -4,20 +4,15 @@ import '../../../core/constants.dart';
 import '../domain/camera_state.dart';
 
 /// Provides and manages the camera (pan/zoom) state.
-final cameraProvider =
-    StateNotifierProvider<CameraNotifier, CameraState>((ref) {
-  return CameraNotifier();
-});
+final cameraProvider = NotifierProvider<CameraNotifier, CameraState>(CameraNotifier.new);
 
-class CameraNotifier extends StateNotifier<CameraState> {
-  CameraNotifier() : super(const CameraState());
+class CameraNotifier extends Notifier<CameraState> {
+  @override
+  CameraState build() => const CameraState();
 
   /// Pan the camera by a delta in screen coordinates.
   void pan(double dx, double dy) {
-    state = state.copyWith(
-      offsetX: state.offsetX + dx,
-      offsetY: state.offsetY + dy,
-    );
+    state = state.copyWith(offsetX: state.offsetX + dx, offsetY: state.offsetY + dy);
   }
 
   /// Set zoom level, clamped to allowed range.
@@ -30,11 +25,7 @@ class CameraNotifier extends StateNotifier<CameraState> {
       final zoomRatio = clamped / state.zoom;
       final newOffsetX = focalX - (focalX - state.offsetX) * zoomRatio;
       final newOffsetY = focalY - (focalY - state.offsetY) * zoomRatio;
-      state = state.copyWith(
-        offsetX: newOffsetX,
-        offsetY: newOffsetY,
-        zoom: clamped,
-      );
+      state = state.copyWith(offsetX: newOffsetX, offsetY: newOffsetY, zoom: clamped);
     } else {
       state = state.copyWith(zoom: clamped);
     }
@@ -52,10 +43,7 @@ class CameraNotifier extends StateNotifier<CameraState> {
     // Target: cell center lands at screen center
     final targetOffsetX = screenWidth / 2 - (cellX + 0.5) * sc;
     final targetOffsetY = screenHeight / 2 - (cellY + 0.5) * sc;
-    state = state.copyWith(
-      offsetX: targetOffsetX,
-      offsetY: targetOffsetY,
-    );
+    state = state.copyWith(offsetX: targetOffsetX, offsetY: targetOffsetY);
   }
 
   /// Restore camera state from a saved game.

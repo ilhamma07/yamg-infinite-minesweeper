@@ -10,17 +10,16 @@ const _scoreKey = 'saved_score';
 const _cameraKey = 'saved_camera';
 
 /// Tracks whether a saved game exists and provides save/load/clear.
-final saveGameProvider =
-    StateNotifierProvider<SaveGameNotifier, bool>((ref) {
-  return SaveGameNotifier();
-});
+final saveGameProvider = NotifierProvider<SaveGameNotifier, bool>(SaveGameNotifier.new);
 
-class SaveGameNotifier extends StateNotifier<bool> {
-  SaveGameNotifier() : super(false) {
-    _loaded = _checkExists();
-  }
-
+class SaveGameNotifier extends Notifier<bool> {
   late final Future<void> _loaded;
+
+  @override
+  bool build() {
+    _loaded = _checkExists();
+    return false;
+  }
 
   Future<void> _checkExists() async {
     final prefs = await SharedPreferences.getInstance();

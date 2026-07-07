@@ -7,8 +7,11 @@ void main() {
       const generator = WorldGenerator(42);
       for (int x = -1; x <= 1; x++) {
         for (int y = -1; y <= 1; y++) {
-          expect(generator.isMine(x, y), isFalse,
-              reason: 'Cell ($x, $y) should be safe near default origin');
+          expect(
+            generator.isMine(x, y),
+            isFalse,
+            reason: 'Cell ($x, $y) should be safe near default origin',
+          );
         }
       }
     });
@@ -19,8 +22,11 @@ void main() {
       const generator = WorldGenerator(42, safeCenterX: cx, safeCenterY: cy);
       for (int x = cx - 1; x <= cx + 1; x++) {
         for (int y = cy - 1; y <= cy + 1; y++) {
-          expect(generator.isMine(x, y), isFalse,
-              reason: 'Cell ($x, $y) should be safe near custom center');
+          expect(
+            generator.isMine(x, y),
+            isFalse,
+            reason: 'Cell ($x, $y) should be safe near custom center',
+          );
         }
       }
     });
@@ -30,8 +36,11 @@ void main() {
       const gen2 = WorldGenerator(12345);
       for (int x = -10; x <= 10; x++) {
         for (int y = -10; y <= 10; y++) {
-          expect(gen1.isMine(x, y), equals(gen2.isMine(x, y)),
-              reason: 'Same seed should produce same mine at ($x, $y)');
+          expect(
+            gen1.isMine(x, y),
+            equals(gen2.isMine(x, y)),
+            reason: 'Same seed should produce same mine at ($x, $y)',
+          );
         }
       }
     });
@@ -49,8 +58,7 @@ void main() {
         }
         if (anyDifferent) break;
       }
-      expect(anyDifferent, isTrue,
-          reason: 'Different seeds should produce different mine layouts');
+      expect(anyDifferent, isTrue, reason: 'Different seeds should produce different mine layouts');
     });
 
     test('adjacent mine count is correct', () {

@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'core/firebase_env.dart';
 import 'core/theme.dart';
@@ -13,9 +14,10 @@ void main() async {
 
   // Load environment variables and initialize Firebase
   await FirebaseEnv.init();
-  await Firebase.initializeApp(
-    options: FirebaseEnv.options,
-  );
+  await Firebase.initializeApp(options: FirebaseEnv.options);
+
+  // Initialize Google Sign-In (required by google_sign_in v7+)
+  await GoogleSignIn.instance.initialize(serverClientId: FirebaseEnv.serverClientId);
 
   // Lock orientation to portrait for consistent gameplay
   SystemChrome.setPreferredOrientations([

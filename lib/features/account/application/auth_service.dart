@@ -12,12 +12,8 @@ import '../domain/user_account.dart';
 
 /// Result wrapper for auth operations.
 class AuthResult {
-  const AuthResult.success(this.account)
-      : error = null,
-        isSuccess = true;
-  const AuthResult.failure(this.error)
-      : account = null,
-        isSuccess = false;
+  const AuthResult.success(this.account) : error = null, isSuccess = true;
+  const AuthResult.failure(this.error) : account = null, isSuccess = false;
 
   final UserAccount? account;
   final String? error;
@@ -67,14 +63,10 @@ class AuthService {
   Future<AuthResult> _doSignInAsGuest() async {
     try {
       if (_auth.currentUser != null) {
-        return AuthResult.success(
-          UserAccount.fromFirebaseUser(_auth.currentUser!),
-        );
+        return AuthResult.success(UserAccount.fromFirebaseUser(_auth.currentUser!));
       }
       final credential = await _auth.signInAnonymously();
-      return AuthResult.success(
-        UserAccount.fromFirebaseUser(credential.user!),
-      );
+      return AuthResult.success(UserAccount.fromFirebaseUser(credential.user!));
     } on FirebaseAuthException catch (e) {
       return AuthResult.failure(e.message ?? 'Failed to sign in as guest');
     } catch (e) {
@@ -90,18 +82,18 @@ class AuthService {
   /// If the user is not anonymous, this performs a regular Google sign-in.
   Future<AuthResult> linkWithGoogle() async {
     try {
-      final googleUser = await GoogleSignIn().signIn();
-      if (googleUser == null) {
-        return const AuthResult.failure('Google sign-in was cancelled');
-      }
+      final googleSignIn = GoogleSignIn.instance;
+      final googleUser = await googleSignIn.authenticate();
 
-      final googleAuth = await googleUser.authentication;
-      final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
+      final idToken = googleUser.authentication.idToken;
+      final credential = GoogleAuthProvider.credential(idToken: idToken);
 
       return _linkOrSignIn(credential);
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return const AuthResult.failure('Google sign-in was cancelled');
+      }
+      return AuthResult.failure('Failed to link Google account: ${e.code}');
     } on FirebaseAuthException catch (e) {
       return AuthResult.failure(e.message ?? 'Failed to link Google account');
     } catch (e) {
@@ -121,17 +113,13 @@ class AuthService {
       final nonce = _sha256ofString(rawNonce);
 
       final appleCredential = await SignInWithApple.getAppleIDCredential(
-        scopes: [
-          AppleIDAuthorizationScopes.email,
-          AppleIDAuthorizationScopes.fullName,
-        ],
+        scopes: [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName],
         nonce: nonce,
       );
 
-      final oauthCredential = OAuthProvider('apple.com').credential(
-        idToken: appleCredential.identityToken,
-        rawNonce: rawNonce,
-      );
+      final oauthCredential = OAuthProvider(
+        'apple.com',
+      ).credential(idToken: appleCredential.identityToken, rawNonce: rawNonce);
 
       return _linkOrSignIn(oauthCredential);
     } on SignInWithAppleAuthorizationException catch (e) {
@@ -177,9 +165,7 @@ class AuthService {
       return const AuthResult.success(null);
     } on FirebaseAuthException catch (e) {
       if (e.code == 'requires-recent-login') {
-        return const AuthResult.failure(
-          'Please sign in again before deleting your account',
-        );
+        return const AuthResult.failure('Please sign in again before deleting your account');
       }
       return AuthResult.failure(e.message ?? 'Failed to delete account');
     } catch (e) {
@@ -198,12 +184,9 @@ class AuthService {
         'user-not-found' => 'Account not found',
         'wrong-password' => 'Incorrect password',
         'email-already-in-use' => 'This email is already in use',
-        'credential-already-in-use' =>
-          'This account is already linked to another user',
-        'requires-recent-login' =>
-          'Please sign in again before making this change',
-        'network-request-failed' =>
-          'Network error. Check your connection and try again',
+        'credential-already-in-use' => 'This account is already linked to another user',
+        'requires-recent-login' => 'Please sign in again before making this change',
+        'network-request-failed' => 'Network error. Check your connection and try again',
         'too-many-requests' => 'Too many attempts. Please try again later',
         'operation-not-allowed' => 'This sign-in method is not enabled',
         'user-disabled' => 'This account has been disabled',
@@ -228,20 +211,14 @@ class AuthService {
     if (user != null && user.isAnonymous) {
       try {
         final result = await user.linkWithCredential(credential);
-        return AuthResult.success(
-          UserAccount.fromFirebaseUser(result.user!),
-        );
+        return AuthResult.success(UserAccount.fromFirebaseUser(result.user!));
       } on FirebaseAuthException catch (e) {
         // If the credential is already linked to another account,
         // sign in with that account instead.
         if (e.code == 'credential-already-in-use') {
-          debugPrint(
-            'Credential already in use, signing in with existing account',
-          );
+          debugPrint('Credential already in use, signing in with existing account');
           final result = await _auth.signInWithCredential(credential);
-          return AuthResult.success(
-            UserAccount.fromFirebaseUser(result.user!),
-          );
+          return AuthResult.success(UserAccount.fromFirebaseUser(result.user!));
         }
         rethrow;
       }
@@ -249,18 +226,14 @@ class AuthService {
 
     // Not anonymous — just sign in
     final result = await _auth.signInWithCredential(credential);
-    return AuthResult.success(
-      UserAccount.fromFirebaseUser(result.user!),
-    );
+    return AuthResult.success(UserAccount.fromFirebaseUser(result.user!));
   }
 
   /// Generates a cryptographically secure random nonce.
   String _generateNonce([int length = 32]) {
-    const charset =
-        '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+    const charset = '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
     final random = Random.secure();
-    return List.generate(length, (_) => charset[random.nextInt(charset.length)])
-        .join();
+    return List.generate(length, (_) => charset[random.nextInt(charset.length)]).join();
   }
 
   /// Returns the SHA-256 hash of [input].

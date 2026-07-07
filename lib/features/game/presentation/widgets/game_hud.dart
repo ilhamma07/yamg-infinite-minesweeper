@@ -26,9 +26,7 @@ class GameHud extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: AppTheme.hudBackground,
-        border: Border(
-          bottom: BorderSide(color: AppTheme.cellHiddenBorder, width: 0.5),
-        ),
+        border: Border(bottom: BorderSide(color: AppTheme.cellHiddenBorder, width: 0.5)),
       ),
       child: Row(
         children: [
@@ -38,10 +36,7 @@ class GameHud extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'SCORE',
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
+                Text('SCORE', style: Theme.of(context).textTheme.labelSmall),
                 const SizedBox(height: 2),
                 Text(
                   score.displayScore,
@@ -82,11 +77,7 @@ class GameHud extends ConsumerWidget {
           if (onPause != null)
             GestureDetector(
               onTap: onPause,
-              child: Icon(
-                Icons.pause,
-                color: AppTheme.hudText.withValues(alpha: 0.7),
-                size: 24,
-              ),
+              child: Icon(Icons.pause, color: AppTheme.hudText.withValues(alpha: 0.7), size: 24),
             ),
         ],
       ),
@@ -134,9 +125,7 @@ class _PowerUpBadge extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(
               border: Border.all(color: borderColor, width: 1),
-              borderRadius: const BorderRadius.horizontal(
-                left: Radius.circular(6),
-              ),
+              borderRadius: const BorderRadius.horizontal(left: Radius.circular(6)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -164,15 +153,9 @@ class _PowerUpBadge extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
             decoration: BoxDecoration(
               border: Border.all(color: borderColor, width: 1),
-              borderRadius: const BorderRadius.horizontal(
-                right: Radius.circular(6),
-              ),
+              borderRadius: const BorderRadius.horizontal(right: Radius.circular(6)),
             ),
-            child: Icon(
-              Icons.add,
-              color: hudText.withValues(alpha: 0.7),
-              size: 14,
-            ),
+            child: Icon(Icons.add, color: hudText.withValues(alpha: 0.7), size: 14),
           ),
         ),
       ],

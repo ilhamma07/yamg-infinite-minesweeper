@@ -4,17 +4,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _highScoreKey = 'high_score';
 
 /// Provides persistent high score storage.
-final highScoreProvider =
-    StateNotifierProvider<HighScoreNotifier, int>((ref) {
-  return HighScoreNotifier();
-});
+final highScoreProvider = NotifierProvider<HighScoreNotifier, int>(HighScoreNotifier.new);
 
-class HighScoreNotifier extends StateNotifier<int> {
-  HighScoreNotifier() : super(0) {
-    _loaded = _load();
-  }
-
+class HighScoreNotifier extends Notifier<int> {
   late final Future<void> _loaded;
+
+  @override
+  int build() {
+    _loaded = _load();
+    return 0;
+  }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();

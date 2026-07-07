@@ -6,25 +6,20 @@ import '../../../core/constants.dart';
 import '../domain/score_state.dart';
 
 /// Provides and manages the score state.
-final scoreProvider = StateNotifierProvider<ScoreNotifier, ScoreState>((ref) {
-  return ScoreNotifier();
-});
+final scoreProvider = NotifierProvider<ScoreNotifier, ScoreState>(ScoreNotifier.new);
 
 /// Data for a single revealed cell, used for per-tile score calculation.
 class RevealedCellInfo {
-  const RevealedCellInfo({
-    required this.x,
-    required this.y,
-    required this.adjacentMines,
-  });
+  const RevealedCellInfo({required this.x, required this.y, required this.adjacentMines});
 
   final int x;
   final int y;
   final int adjacentMines;
 }
 
-class ScoreNotifier extends StateNotifier<ScoreState> {
-  ScoreNotifier() : super(const ScoreState());
+class ScoreNotifier extends Notifier<ScoreState> {
+  @override
+  ScoreState build() => const ScoreState();
 
   /// Called when cells are revealed. Calculates score per tile individually.
   ///
@@ -37,8 +32,7 @@ class ScoreNotifier extends StateNotifier<ScoreState> {
   ///     interval since the previous reveal action. Faster reveals → higher.
   ///
   /// The HUD shows the average multipliers from this reveal action.
-  void onCellsRevealed(List<RevealedCellInfo> cells,
-      {bool doubleScore = false}) {
+  void onCellsRevealed(List<RevealedCellInfo> cells, {bool doubleScore = false}) {
     if (cells.isEmpty) return;
 
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -68,17 +62,14 @@ class ScoreNotifier extends StateNotifier<ScoreState> {
 
     for (final cell in cells) {
       // Distance multiplier: based on THIS tile's distance from origin
-      final distance = sqrt(
-        (cell.x * cell.x + cell.y * cell.y).toDouble(),
-      );
+      final distance = sqrt((cell.x * cell.x + cell.y * cell.y).toDouble());
       final distMult = 1.0 + (distance / kDistanceDivisor);
 
       // Risk multiplier: based on THIS tile's adjacent mine count
       final riskMult = 1.0 + (cell.adjacentMines * kRiskPerAdjacentMine);
 
       // Score for this individual tile
-      totalPoints +=
-          kBasePoints * distMult * speedMult * riskMult * powerUpMult;
+      totalPoints += kBasePoints * distMult * speedMult * riskMult * powerUpMult;
 
       sumDistMult += distMult;
       sumRiskMult += riskMult;
@@ -105,10 +96,7 @@ class ScoreNotifier extends StateNotifier<ScoreState> {
   void awardFlagBonus(int correctFlagCount) {
     if (correctFlagCount <= 0) return;
     final bonus = correctFlagCount * kFlagBonusPoints;
-    state = state.copyWith(
-      totalScore: state.totalScore + bonus,
-      correctFlags: correctFlagCount,
-    );
+    state = state.copyWith(totalScore: state.totalScore + bonus, correctFlags: correctFlagCount);
   }
 
   /// Reset score state for a new game.

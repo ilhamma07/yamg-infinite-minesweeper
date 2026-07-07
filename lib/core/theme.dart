@@ -421,31 +421,27 @@ class AppTheme {
   static Color colorForNumber(int count) => colors.colorForNumber(count);
 
   static ThemeData get themeData => ThemeData(
-        brightness: colors.brightness,
-        scaffoldBackgroundColor: background,
-        colorScheme: colors.brightness == Brightness.dark
-            ? ColorScheme.dark(primary: hudAccent, surface: background)
-            : ColorScheme.light(primary: hudAccent, surface: background),
-        fontFamily: 'monospace',
-        textTheme: TextTheme(
-          headlineLarge: TextStyle(
-            color: hudText,
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 2,
-          ),
-          headlineMedium: TextStyle(
-            color: hudText,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-          bodyLarge: TextStyle(color: hudText, fontSize: 16),
-          bodyMedium: TextStyle(color: hudText, fontSize: 14),
-          labelSmall: TextStyle(
-            color: hudText.withValues(alpha: 0.5),
-            fontSize: 10,
-            letterSpacing: 1.5,
-          ),
-        ),
-      );
+    brightness: colors.brightness,
+    scaffoldBackgroundColor: background,
+    colorScheme: colors.brightness == Brightness.dark
+        ? ColorScheme.dark(primary: hudAccent, surface: background)
+        : ColorScheme.light(primary: hudAccent, surface: background),
+    fontFamily: 'monospace',
+    textTheme: TextTheme(
+      headlineLarge: TextStyle(
+        color: hudText,
+        fontSize: 28,
+        fontWeight: FontWeight.bold,
+        letterSpacing: 2,
+      ),
+      headlineMedium: TextStyle(color: hudText, fontSize: 20, fontWeight: FontWeight.w600),
+      bodyLarge: TextStyle(color: hudText, fontSize: 16),
+      bodyMedium: TextStyle(color: hudText, fontSize: 14),
+      labelSmall: TextStyle(
+        color: hudText.withValues(alpha: 0.5),
+        fontSize: 10,
+        letterSpacing: 1.5,
+      ),
+    ),
+  );
 }

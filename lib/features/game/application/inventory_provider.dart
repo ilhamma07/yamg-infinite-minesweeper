@@ -9,10 +9,9 @@ const _livesKey = 'inventory_lives';
 /// These persist across games and are independent of any single game's
 /// state. Power-ups collected in-game are added here, and future IAP
 /// will also add to these counts.
-final inventoryProvider =
-    StateNotifierProvider<InventoryNotifier, InventoryState>((ref) {
-  return InventoryNotifier();
-});
+final inventoryProvider = NotifierProvider<InventoryNotifier, InventoryState>(
+  InventoryNotifier.new,
+);
 
 class InventoryState {
   const InventoryState({this.hints = 0, this.lives = 0});
@@ -20,18 +19,18 @@ class InventoryState {
   final int hints;
   final int lives;
 
-  InventoryState copyWith({int? hints, int? lives}) => InventoryState(
-        hints: hints ?? this.hints,
-        lives: lives ?? this.lives,
-      );
+  InventoryState copyWith({int? hints, int? lives}) =>
+      InventoryState(hints: hints ?? this.hints, lives: lives ?? this.lives);
 }
 
-class InventoryNotifier extends StateNotifier<InventoryState> {
-  InventoryNotifier() : super(const InventoryState()) {
-    _loaded = _load();
-  }
-
+class InventoryNotifier extends Notifier<InventoryState> {
   late final Future<void> _loaded;
+
+  @override
+  InventoryState build() {
+    _loaded = _load();
+    return const InventoryState();
+  }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();

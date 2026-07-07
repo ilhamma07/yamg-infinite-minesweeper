@@ -36,35 +36,42 @@ class FirebaseEnv {
     };
   }
 
+  /// Returns the Google server client ID (OAuth Web Client ID) for
+  /// Google Sign-In, or null if not configured.
+  static String? get serverClientId {
+    assert(_initialized, 'FirebaseEnv.init() must be called first');
+    return _envOrNull('GOOGLE_SERVER_CLIENT_ID');
+  }
+
   // ---------------------------------------------------------------------------
   // Platform-specific option builders
   // ---------------------------------------------------------------------------
 
   static FirebaseOptions get _android => FirebaseOptions(
-        apiKey: _env('FIREBASE_ANDROID_API_KEY'),
-        appId: _env('FIREBASE_ANDROID_APP_ID'),
-        messagingSenderId: _env('FIREBASE_MESSAGING_SENDER_ID'),
-        projectId: _env('FIREBASE_PROJECT_ID'),
-        storageBucket: _envOrNull('FIREBASE_STORAGE_BUCKET'),
-      );
+    apiKey: _env('FIREBASE_ANDROID_API_KEY'),
+    appId: _env('FIREBASE_ANDROID_APP_ID'),
+    messagingSenderId: _env('FIREBASE_MESSAGING_SENDER_ID'),
+    projectId: _env('FIREBASE_PROJECT_ID'),
+    storageBucket: _envOrNull('FIREBASE_STORAGE_BUCKET'),
+  );
 
   static FirebaseOptions get _ios => FirebaseOptions(
-        apiKey: _env('FIREBASE_IOS_API_KEY'),
-        appId: _env('FIREBASE_IOS_APP_ID'),
-        messagingSenderId: _env('FIREBASE_MESSAGING_SENDER_ID'),
-        projectId: _env('FIREBASE_PROJECT_ID'),
-        storageBucket: _envOrNull('FIREBASE_STORAGE_BUCKET'),
-        iosBundleId: _envOrNull('FIREBASE_IOS_BUNDLE_ID'),
-      );
+    apiKey: _env('FIREBASE_IOS_API_KEY'),
+    appId: _env('FIREBASE_IOS_APP_ID'),
+    messagingSenderId: _env('FIREBASE_MESSAGING_SENDER_ID'),
+    projectId: _env('FIREBASE_PROJECT_ID'),
+    storageBucket: _envOrNull('FIREBASE_STORAGE_BUCKET'),
+    iosBundleId: _envOrNull('FIREBASE_IOS_BUNDLE_ID'),
+  );
 
   static FirebaseOptions get _web => FirebaseOptions(
-        apiKey: _env('FIREBASE_WEB_API_KEY'),
-        appId: _env('FIREBASE_WEB_APP_ID'),
-        messagingSenderId: _env('FIREBASE_MESSAGING_SENDER_ID'),
-        projectId: _env('FIREBASE_PROJECT_ID'),
-        storageBucket: _envOrNull('FIREBASE_STORAGE_BUCKET'),
-        authDomain: _envOrNull('FIREBASE_WEB_AUTH_DOMAIN'),
-      );
+    apiKey: _env('FIREBASE_WEB_API_KEY'),
+    appId: _env('FIREBASE_WEB_APP_ID'),
+    messagingSenderId: _env('FIREBASE_MESSAGING_SENDER_ID'),
+    projectId: _env('FIREBASE_PROJECT_ID'),
+    storageBucket: _envOrNull('FIREBASE_STORAGE_BUCKET'),
+    authDomain: _envOrNull('FIREBASE_WEB_AUTH_DOMAIN'),
+  );
 
   // ---------------------------------------------------------------------------
   // Helpers

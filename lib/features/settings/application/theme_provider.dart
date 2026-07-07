@@ -8,21 +8,20 @@ import '../../../core/theme.dart';
 const _themeKey = 'game_theme';
 
 /// Provides the current theme type and persists changes.
-final themeProvider =
-    StateNotifierProvider<ThemeNotifier, GameThemeType>((ref) {
-  return ThemeNotifier();
-});
+final themeProvider = NotifierProvider<ThemeNotifier, GameThemeType>(ThemeNotifier.new);
 
-class ThemeNotifier extends StateNotifier<GameThemeType> {
-  ThemeNotifier() : super(GameThemeType.dark) {
-    _loaded = _load();
-  }
-
+class ThemeNotifier extends Notifier<GameThemeType> {
   late final Future<void> _loaded;
+
+  @override
+  GameThemeType build() {
+    _loaded = _load();
+    return GameThemeType.dark;
+  }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
+    if (!ref.mounted) return;
     final name = prefs.getString(_themeKey);
     if (name != null) {
       final type = GameThemeType.values.where((t) => t.name == name).firstOrNull;
@@ -46,13 +45,14 @@ class ThemeNotifier extends StateNotifier<GameThemeType> {
   /// Update system UI overlay to match the current theme brightness.
   void _updateSystemUI() {
     final brightness = AppTheme.colors.brightness;
-    final iconBrightness =
-        brightness == Brightness.dark ? Brightness.light : Brightness.dark;
-    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: iconBrightness,
-      systemNavigationBarColor: AppTheme.background,
-      systemNavigationBarIconBrightness: iconBrightness,
-    ));
+    final iconBrightness = brightness == Brightness.dark ? Brightness.light : Brightness.dark;
+    SystemChrome.setSystemUIOverlayStyle(
+      SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: iconBrightness,
+        systemNavigationBarColor: AppTheme.background,
+        systemNavigationBarIconBrightness: iconBrightness,
+      ),
+    );
   }
 }

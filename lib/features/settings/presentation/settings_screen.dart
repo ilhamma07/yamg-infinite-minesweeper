@@ -81,11 +81,7 @@ class SettingsScreen extends ConsumerWidget {
 
 /// A card showing a mini-preview of a theme's colors.
 class _ThemeCard extends StatelessWidget {
-  const _ThemeCard({
-    required this.type,
-    required this.isSelected,
-    required this.onTap,
-  });
+  const _ThemeCard({required this.type, required this.isSelected, required this.onTap});
 
   final GameThemeType type;
   final bool isSelected;
@@ -112,9 +108,7 @@ class _ThemeCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Mini grid preview — 4x3 cells
-            Expanded(
-              child: _MiniGrid(scheme: scheme),
-            ),
+            Expanded(child: _MiniGrid(scheme: scheme)),
             const SizedBox(height: 8),
             // Theme name
             Row(
@@ -122,11 +116,7 @@ class _ThemeCard extends StatelessWidget {
                 if (isSelected)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: Icon(
-                      Icons.check_circle,
-                      size: 14,
-                      color: scheme.hudAccent,
-                    ),
+                    child: Icon(Icons.check_circle, size: 14, color: scheme.hudAccent),
                   ),
                 Expanded(
                   child: Text(
@@ -134,8 +124,7 @@ class _ThemeCard extends StatelessWidget {
                     style: TextStyle(
                       color: scheme.hudText,
                       fontSize: 11,
-                      fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                       fontFamily: 'monospace',
                       letterSpacing: 2,
                     ),

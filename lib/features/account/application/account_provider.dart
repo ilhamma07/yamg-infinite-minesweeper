@@ -14,23 +14,17 @@ final authServiceProvider = Provider<AuthService>((ref) {
 ///
 /// This is the main provider that UI should interact with for auth operations.
 /// Auto-signs in as guest on initialization if no user is signed in.
-final accountProvider =
-    StateNotifierProvider<AccountNotifier, AsyncValue<UserAccount?>>((ref) {
-  final authService = ref.watch(authServiceProvider);
-  return AccountNotifier(authService);
-});
+final accountProvider = NotifierProvider<AccountNotifier, AsyncValue<UserAccount?>>(
+  AccountNotifier.new,
+);
 
-class AccountNotifier extends StateNotifier<AsyncValue<UserAccount?>> {
-  AccountNotifier(this._authService) : super(const AsyncValue.loading()) {
-    _init();
-  }
+class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
+  @override
+  AsyncValue<UserAccount?> build() {
+    final authService = ref.watch(authServiceProvider);
 
-  final AuthService _authService;
-  StreamSubscription<UserAccount?>? _subscription;
-
-  void _init() {
     // Listen to auth state changes
-    _subscription = _authService.authStateChanges.listen(
+    final subscription = authService.authStateChanges.listen(
       (account) {
         state = AsyncValue.data(account);
       },
@@ -39,16 +33,22 @@ class AccountNotifier extends StateNotifier<AsyncValue<UserAccount?>> {
       },
     );
 
+    // Clean up subscription when provider is disposed
+    ref.onDispose(subscription.cancel);
+
     // Auto-sign-in as guest if no user is currently signed in.
     // This is the single canonical location for ensuring a guest exists.
-    if (_authService.currentUser == null) {
+    if (authService.currentUser == null) {
       signInAsGuest();
     }
+
+    return const AsyncValue.loading();
   }
 
   /// Signs in as a guest (anonymous) if not already signed in.
   Future<AuthResult> signInAsGuest() async {
-    final result = await _authService.signInAsGuest();
+    final authService = ref.read(authServiceProvider);
+    final result = await authService.signInAsGuest();
     if (!result.isSuccess) {
       state = AsyncValue.error(result.error!, StackTrace.current);
     }
@@ -57,15 +57,14 @@ class AccountNotifier extends StateNotifier<AsyncValue<UserAccount?>> {
 
   /// Links the current guest account with Google.
   Future<AuthResult> linkWithGoogle() async {
+    final authService = ref.read(authServiceProvider);
     state = const AsyncValue.loading();
-    final result = await _authService.linkWithGoogle();
+    final result = await authService.linkWithGoogle();
     if (!result.isSuccess) {
       // Restore the current user state on failure
-      final currentUser = _authService.currentUser;
+      final currentUser = authService.currentUser;
       state = AsyncValue.data(
-        currentUser != null
-            ? UserAccount.fromFirebaseUser(currentUser)
-            : null,
+        currentUser != null ? UserAccount.fromFirebaseUser(currentUser) : null,
       );
     }
     return result;
@@ -73,14 +72,13 @@ class AccountNotifier extends StateNotifier<AsyncValue<UserAccount?>> {
 
   /// Links the current guest account with Apple.
   Future<AuthResult> linkWithApple() async {
+    final authService = ref.read(authServiceProvider);
     state = const AsyncValue.loading();
-    final result = await _authService.linkWithApple();
+    final result = await authService.linkWithApple();
     if (!result.isSuccess) {
-      final currentUser = _authService.currentUser;
+      final currentUser = authService.currentUser;
       state = AsyncValue.data(
-        currentUser != null
-            ? UserAccount.fromFirebaseUser(currentUser)
-            : null,
+        currentUser != null ? UserAccount.fromFirebaseUser(currentUser) : null,
       );
     }
     return result;
@@ -88,8 +86,9 @@ class AccountNotifier extends StateNotifier<AsyncValue<UserAccount?>> {
 
   /// Signs out and creates a new guest account.
   Future<AuthResult> signOut() async {
+    final authService = ref.read(authServiceProvider);
     state = const AsyncValue.loading();
-    final result = await _authService.signOut();
+    final result = await authService.signOut();
     if (result.isSuccess) {
       // Create a new guest after sign-out
       return signInAsGuest();
@@ -99,18 +98,13 @@ class AccountNotifier extends StateNotifier<AsyncValue<UserAccount?>> {
 
   /// Deletes the current account and creates a new guest account.
   Future<AuthResult> deleteAccount() async {
+    final authService = ref.read(authServiceProvider);
     state = const AsyncValue.loading();
-    final result = await _authService.deleteAccount();
+    final result = await authService.deleteAccount();
     if (result.isSuccess) {
       // Create a new guest after deletion
       return signInAsGuest();
     }
     return result;
-  }
-
-  @override
-  void dispose() {
-    _subscription?.cancel();
-    super.dispose();
   }
 }
