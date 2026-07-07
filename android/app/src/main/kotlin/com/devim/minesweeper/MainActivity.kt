@@ -1,4 +1,4 @@
-package com.example.infinite_minesweeper
+package com.devim.minesweeper
 
 import io.flutter.embedding.android.FlutterActivity
 

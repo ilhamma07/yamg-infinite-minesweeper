@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
+import '../../features/account/presentation/account_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/leaderboard/presentation/leaderboard_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
@@ -10,7 +11,7 @@ import '../../features/shop/presentation/shop_screen.dart';
 
 /// Root shell with a bottom navigation bar.
 ///
-/// Tabs: Leaderboard (0), Home (1, default), Shop (2), Settings (3).
+/// Tabs: Leaderboard (0), Home (1, default), Shop (2), Settings (3), Account (4).
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -26,6 +27,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     HomeScreen(),
     ShopScreen(),
     SettingsScreen(),
+    AccountScreen(),
   ];
 
   @override
@@ -85,6 +87,11 @@ class _MainShellState extends ConsumerState<MainShell> {
               icon: Icon(Icons.settings_outlined),
               activeIcon: Icon(Icons.settings),
               label: 'SETTINGS',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline),
+              activeIcon: Icon(Icons.person),
+              label: 'ACCOUNT',
             ),
           ],
         ),
