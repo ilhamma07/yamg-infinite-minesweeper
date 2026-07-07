@@ -74,6 +74,33 @@ class GameNotifier extends Notifier<GameState> {
     return (doubleLeft: doubleLeft, collected: newCollected);
   }
 
+  /// Collect a power-up from a single cell (used by flagging and life-save).
+  /// Returns updated (doubleLeft, collected) like [_collectPowerUps].
+  ({int doubleLeft, Set<String> collected}) _collectSinglePowerUp(
+    int x, int y, {
+    required int doubleLeft,
+    required Set<String> collected,
+  }) {
+    final cellKey = CellState.key(x, y);
+    if (collected.contains(cellKey)) {
+      return (doubleLeft: doubleLeft, collected: collected);
+    }
+    final pu = _world.powerUpAt(x, y);
+    if (pu == null) {
+      return (doubleLeft: doubleLeft, collected: collected);
+    }
+    final newCollected = Set<String>.from(collected)..add(cellKey);
+    switch (pu) {
+      case PowerUpType.hint:
+        ref.read(inventoryProvider.notifier).addHints(1);
+      case PowerUpType.extraLife:
+        ref.read(inventoryProvider.notifier).addLives(1);
+      case PowerUpType.doubleScore:
+        doubleLeft += kDoubleScoreDuration;
+    }
+    return (doubleLeft: doubleLeft, collected: newCollected);
+  }
+
   /// Apply scoring for revealed cells and decrement double-score counter.
   /// Must be called AFTER state has been updated with new power-up tallies.
   void _applyRevealScoring(List<RevealedCellInfo> revealed) {
@@ -193,20 +220,15 @@ class GameNotifier extends Notifier<GameState> {
 
     // Collect power-up when flagging next to a revealed numbered tile.
     var doubleLeft = state.doubleScoreLeft;
-    final collected = Set<String>.from(state.collectedPowerUps);
-    if (!collected.contains(key) && _isAdjacentToRevealedNumber(x, y)) {
-      final pu = _world.powerUpAt(x, y);
-      if (pu != null) {
-        collected.add(key);
-        switch (pu) {
-          case PowerUpType.hint:
-            ref.read(inventoryProvider.notifier).addHints(1);
-          case PowerUpType.extraLife:
-            ref.read(inventoryProvider.notifier).addLives(1);
-          case PowerUpType.doubleScore:
-            doubleLeft += kDoubleScoreDuration;
-        }
-      }
+    var collected = state.collectedPowerUps;
+    if (_isAdjacentToRevealedNumber(x, y)) {
+      final pu = _collectSinglePowerUp(
+        x, y,
+        doubleLeft: doubleLeft,
+        collected: collected,
+      );
+      doubleLeft = pu.doubleLeft;
+      collected = pu.collected;
     }
 
     state = state.copyWith(
@@ -312,29 +334,17 @@ class GameNotifier extends Notifier<GameState> {
     newCells[mineCell.cellKey] = mineCell.copyWith(status: CellStatus.flagged);
 
     // Collect power-up on this mine cell (if any) as reward for surviving
-    final cellKey = mineCell.cellKey;
-    var doubleLeft = state.doubleScoreLeft;
-    final collected = Set<String>.from(state.collectedPowerUps);
-    if (!collected.contains(cellKey)) {
-      final pu = _world.powerUpAt(mineCell.x, mineCell.y);
-      if (pu != null) {
-        collected.add(cellKey);
-        switch (pu) {
-          case PowerUpType.hint:
-            ref.read(inventoryProvider.notifier).addHints(1);
-          case PowerUpType.extraLife:
-            ref.read(inventoryProvider.notifier).addLives(1);
-          case PowerUpType.doubleScore:
-            doubleLeft += kDoubleScoreDuration;
-        }
-      }
-    }
+    final pu = _collectSinglePowerUp(
+      mineCell.x, mineCell.y,
+      doubleLeft: state.doubleScoreLeft,
+      collected: state.collectedPowerUps,
+    );
 
     state = state.copyWith(
       revealedCells: newCells,
       lifeSavedCount: state.lifeSavedCount + 1,
-      doubleScoreLeft: doubleLeft,
-      collectedPowerUps: collected,
+      doubleScoreLeft: pu.doubleLeft,
+      collectedPowerUps: pu.collected,
     );
   }
 

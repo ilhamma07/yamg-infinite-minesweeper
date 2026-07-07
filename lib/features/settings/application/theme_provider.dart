@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/prefs_provider.dart';
 import '../../../core/theme.dart';
 
 const _themeKey = 'game_theme';
@@ -11,34 +11,27 @@ const _themeKey = 'game_theme';
 final themeProvider = NotifierProvider<ThemeNotifier, GameThemeType>(ThemeNotifier.new);
 
 class ThemeNotifier extends Notifier<GameThemeType> {
-  late final Future<void> _loaded;
-
   @override
   GameThemeType build() {
-    _loaded = _load();
+    ref.read(sharedPrefsProvider.future).then((prefs) {
+      final name = prefs.getString(_themeKey);
+      if (name != null) {
+        final type = GameThemeType.values.where((t) => t.name == name).firstOrNull;
+        if (type != null) {
+          AppTheme.setTheme(type);
+          state = type;
+          _updateSystemUI();
+        }
+      }
+    });
     return GameThemeType.dark;
   }
 
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!ref.mounted) return;
-    final name = prefs.getString(_themeKey);
-    if (name != null) {
-      final type = GameThemeType.values.where((t) => t.name == name).firstOrNull;
-      if (type != null) {
-        AppTheme.setTheme(type);
-        state = type;
-        _updateSystemUI();
-      }
-    }
-  }
-
   Future<void> setTheme(GameThemeType type) async {
-    await _loaded;
     AppTheme.setTheme(type);
     state = type;
     _updateSystemUI();
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await ref.read(sharedPrefsProvider.future);
     await prefs.setString(_themeKey, type.name);
   }
 

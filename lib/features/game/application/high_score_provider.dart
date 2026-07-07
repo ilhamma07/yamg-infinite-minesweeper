@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/prefs_provider.dart';
 
 const _highScoreKey = 'high_score';
 
@@ -7,25 +8,20 @@ const _highScoreKey = 'high_score';
 final highScoreProvider = NotifierProvider<HighScoreNotifier, int>(HighScoreNotifier.new);
 
 class HighScoreNotifier extends Notifier<int> {
-  late final Future<void> _loaded;
-
   @override
   int build() {
-    _loaded = _load();
+    // Load high score asynchronously; state starts at 0.
+    ref.read(sharedPrefsProvider.future).then((prefs) {
+      state = prefs.getInt(_highScoreKey) ?? 0;
+    });
     return 0;
-  }
-
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    state = prefs.getInt(_highScoreKey) ?? 0;
   }
 
   /// Submit a score. Returns `true` if it's a new high score.
   Future<bool> submit(int score) async {
-    await _loaded;
+    final prefs = await ref.read(sharedPrefsProvider.future);
     if (score > state) {
       state = score;
-      final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_highScoreKey, score);
       return true;
     }

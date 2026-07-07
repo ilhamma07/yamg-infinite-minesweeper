@@ -18,7 +18,6 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final highScore = ref.watch(highScoreProvider);
     final hasSavedGame = ref.watch(saveGameProvider);
-    // Watch theme so the screen rebuilds on theme change
     ref.watch(themeProvider);
 
     return Scaffold(

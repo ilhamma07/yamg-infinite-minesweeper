@@ -98,7 +98,6 @@ class ShopScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final inventory = ref.watch(inventoryProvider);
-    // Rebuild on theme change.
     ref.watch(themeProvider);
 
     final liveProducts = _products.where((p) => p.type == _ProductType.lives).toList();

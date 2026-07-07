@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/prefs_provider.dart';
 import '../domain/camera_state.dart';
 import '../domain/game_state.dart';
 import '../domain/score_state.dart';
@@ -13,17 +13,12 @@ const _cameraKey = 'saved_camera';
 final saveGameProvider = NotifierProvider<SaveGameNotifier, bool>(SaveGameNotifier.new);
 
 class SaveGameNotifier extends Notifier<bool> {
-  late final Future<void> _loaded;
-
   @override
   bool build() {
-    _loaded = _checkExists();
+    ref.read(sharedPrefsProvider.future).then((prefs) {
+      state = prefs.containsKey(_gameKey);
+    });
     return false;
-  }
-
-  Future<void> _checkExists() async {
-    final prefs = await SharedPreferences.getInstance();
-    state = prefs.containsKey(_gameKey);
   }
 
   /// Save the current game, score, and camera state.
@@ -32,7 +27,7 @@ class SaveGameNotifier extends Notifier<bool> {
     required ScoreState score,
     required CameraState camera,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await ref.read(sharedPrefsProvider.future);
     await prefs.setString(_gameKey, game.toJson());
     await prefs.setString(_scoreKey, score.toJson());
     await prefs.setString(_cameraKey, camera.toJson());
@@ -41,8 +36,7 @@ class SaveGameNotifier extends Notifier<bool> {
 
   /// Load a previously saved game. Returns null if no save exists.
   Future<({GameState game, ScoreState score, CameraState camera})?> load() async {
-    await _loaded;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await ref.read(sharedPrefsProvider.future);
     final gameJson = prefs.getString(_gameKey);
     final scoreJson = prefs.getString(_scoreKey);
     final cameraJson = prefs.getString(_cameraKey);
@@ -64,7 +58,7 @@ class SaveGameNotifier extends Notifier<bool> {
 
   /// Delete the saved game.
   Future<void> clear() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await ref.read(sharedPrefsProvider.future);
     await prefs.remove(_gameKey);
     await prefs.remove(_scoreKey);
     await prefs.remove(_cameraKey);

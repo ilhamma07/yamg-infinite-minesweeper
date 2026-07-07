@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../leaderboard/application/leaderboard_service.dart';
+import '../../leaderboard/application/leaderboard_provider.dart';
 import '../domain/user_account.dart';
 import 'auth_service.dart';
 
@@ -56,7 +56,7 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
 
       // Sync updated name to the Firestore leaderboard entry.
       try {
-        await LeaderboardService().updateName(result.account!.uid, name);
+        await ref.read(leaderboardServiceProvider).updateName(result.account!.uid, name);
       } catch (e) {
         debugPrint('Failed to sync leaderboard name: $e');
       }

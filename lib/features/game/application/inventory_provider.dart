@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/prefs_provider.dart';
 
 const _hintsKey = 'inventory_hints';
 const _livesKey = 'inventory_lives';
@@ -24,39 +25,31 @@ class InventoryState {
 }
 
 class InventoryNotifier extends Notifier<InventoryState> {
-  late final Future<void> _loaded;
-
   @override
   InventoryState build() {
-    _loaded = _load();
+    ref.read(sharedPrefsProvider.future).then((prefs) {
+      state = InventoryState(
+        hints: prefs.getInt(_hintsKey) ?? 0,
+        lives: prefs.getInt(_livesKey) ?? 0,
+      );
+    });
     return const InventoryState();
-  }
-
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    state = InventoryState(
-      hints: prefs.getInt(_hintsKey) ?? 0,
-      lives: prefs.getInt(_livesKey) ?? 0,
-    );
   }
 
   /// Add hints (from in-game collection or IAP).
   Future<void> addHints(int count) async {
-    await _loaded;
     state = state.copyWith(hints: state.hints + count);
     await _persist();
   }
 
   /// Add lives (from in-game collection or IAP).
   Future<void> addLives(int count) async {
-    await _loaded;
     state = state.copyWith(lives: state.lives + count);
     await _persist();
   }
 
   /// Consume one hint. Returns false if none available.
   Future<bool> useHint() async {
-    await _loaded;
     if (state.hints <= 0) return false;
     state = state.copyWith(hints: state.hints - 1);
     await _persist();
@@ -65,7 +58,6 @@ class InventoryNotifier extends Notifier<InventoryState> {
 
   /// Consume one life. Returns false if none available.
   Future<bool> useLife() async {
-    await _loaded;
     if (state.lives <= 0) return false;
     state = state.copyWith(lives: state.lives - 1);
     await _persist();
@@ -73,7 +65,7 @@ class InventoryNotifier extends Notifier<InventoryState> {
   }
 
   Future<void> _persist() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await ref.read(sharedPrefsProvider.future);
     await prefs.setInt(_hintsKey, state.hints);
     await prefs.setInt(_livesKey, state.lives);
   }

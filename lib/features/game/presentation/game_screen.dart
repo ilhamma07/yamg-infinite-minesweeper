@@ -355,12 +355,45 @@ class _GridPainter extends CustomPainter {
   final WorldGenerator world;
   final GameThemeType themeType;
 
+  /// Cached TextPainters keyed by (text, fontSize rounded to 1 decimal).
+  /// Reused across paint calls when zoom hasn't changed.
+  static final Map<(String, double), TextPainter> _textCache = {};
+  static double _lastCacheZoom = -1;
+  static GameThemeType? _lastCacheTheme;
+
+  TextPainter _getCachedText(String text, double fontSize, Color color) {
+    final key = (text, (fontSize * 10).roundToDouble() / 10);
+    final cached = _textCache[key];
+    if (cached != null) return cached;
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontWeight: FontWeight.bold,
+          fontFamily: 'monospace',
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    _textCache[key] = tp;
+    return tp;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final zoom = camera.zoom;
     final ox = camera.offsetX;
     final oy = camera.offsetY;
     final sc = kCellSize * zoom; // scaled cell size
+
+    // Invalidate text cache when zoom or theme changes.
+    if (zoom != _lastCacheZoom || themeType != _lastCacheTheme) {
+      _textCache.clear();
+      _lastCacheZoom = zoom;
+      _lastCacheTheme = themeType;
+    }
 
     // Visible cell range
     final startX = ((-ox) / sc).floor() - 1;
@@ -473,18 +506,7 @@ class _GridPainter extends CustomPainter {
 
   void _drawNumber(Canvas canvas, double x, double y, double w, double h, int count) {
     final color = AppTheme.colorForNumber(count);
-    final tp = TextPainter(
-      text: TextSpan(
-        text: '$count',
-        style: TextStyle(
-          color: color,
-          fontSize: h * 0.45,
-          fontWeight: FontWeight.bold,
-          fontFamily: 'monospace',
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    final tp = _getCachedText('$count', h * 0.45, color);
     tp.paint(canvas, Offset(x + (w - tp.width) / 2, y + (h - tp.height) / 2));
   }
 
@@ -593,18 +615,7 @@ class _GridPainter extends CustomPainter {
     switch (type) {
       case PowerUpType.hint:
         // "?" shape
-        final tp = TextPainter(
-          text: TextSpan(
-            text: '?',
-            style: TextStyle(
-              color: iconColor,
-              fontSize: r * 1.4,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'monospace',
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
+        final tp = _getCachedText('?', r * 1.4, iconColor);
         tp.paint(canvas, Offset(cx - tp.width / 2, cy - tp.height / 2));
       case PowerUpType.extraLife:
         // Heart shape (simplified as a small V + bumps)
@@ -628,18 +639,7 @@ class _GridPainter extends CustomPainter {
         );
       case PowerUpType.doubleScore:
         // "2x" text
-        final tp = TextPainter(
-          text: TextSpan(
-            text: '2x',
-            style: TextStyle(
-              color: iconColor,
-              fontSize: r * 1.1,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'monospace',
-            ),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
+        final tp = _getCachedText('2x', r * 1.1, iconColor);
         tp.paint(canvas, Offset(cx - tp.width / 2, cy - tp.height / 2));
     }
   }
