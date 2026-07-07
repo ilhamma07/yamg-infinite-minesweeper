@@ -47,6 +47,16 @@ class LeaderboardService {
     return true;
   }
 
+  /// Updates the display name on an existing leaderboard entry.
+  /// Does nothing if the user has no entry yet.
+  Future<void> updateName(String uid, String name) async {
+    final docRef = _collection.doc(uid);
+    final doc = await docRef.get();
+    if (doc.exists) {
+      await docRef.update({'name': name});
+    }
+  }
+
   /// Fetches the top [limit] scores ordered by score descending.
   Future<List<LeaderboardEntry>> getTopScores({int limit = 50}) async {
     final snapshot = await _collection.orderBy('score', descending: true).limit(limit).get();
