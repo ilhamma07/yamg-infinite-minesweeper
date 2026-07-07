@@ -399,7 +399,7 @@ class GameNotifier extends Notifier<GameState> {
       if (neighbor?.status == CellStatus.flagged) flagCount++;
     }
 
-    if (flagCount != requiredFlags) return;
+    if (flagCount < requiredFlags) return;
 
     // Collect non-flagged, non-revealed neighbors
     final toReveal = <(int, int)>[];
