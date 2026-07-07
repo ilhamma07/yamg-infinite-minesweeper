@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme.dart';
+import '../../../account/application/account_provider.dart';
+import '../../../leaderboard/application/leaderboard_provider.dart';
 import '../../application/camera_provider.dart';
 import '../../application/game_provider.dart';
 import '../../application/high_score_provider.dart';
@@ -22,14 +24,29 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
   @override
   void initState() {
     super.initState();
-    // Save high score once when the overlay appears.
+    // Save high score and submit to leaderboard once when the overlay appears.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scoreSaved) {
         _scoreSaved = true;
         final score = ref.read(scoreProvider).totalScore.toInt();
+        final cellsRevealed = ref.read(gameProvider).totalRevealed;
         ref.read(highScoreProvider.notifier).submit(score).then((newBest) {
           if (mounted) setState(() => _isNewBest = newBest);
         });
+
+        // Submit to Firestore leaderboard.
+        final account = ref.read(accountProvider).value;
+        if (account != null) {
+          ref
+              .read(leaderboardProvider.notifier)
+              .submitScore(
+                uid: account.uid,
+                name: account.name,
+                score: score,
+                cellsRevealed: cellsRevealed,
+                photoUrl: account.photoUrl,
+              );
+        }
       }
     });
   }

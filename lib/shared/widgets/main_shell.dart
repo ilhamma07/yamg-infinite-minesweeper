@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
 import '../../features/home/presentation/home_screen.dart';
+import '../../features/leaderboard/application/leaderboard_provider.dart';
 import '../../features/leaderboard/presentation/leaderboard_screen.dart';
 import '../../features/settings/application/theme_provider.dart';
 import '../../features/shop/presentation/shop_screen.dart';
@@ -42,7 +43,13 @@ class _MainShellState extends ConsumerState<MainShell> {
         ).copyWith(splashColor: Colors.transparent, highlightColor: Colors.transparent),
         child: BottomNavigationBar(
           currentIndex: _currentIndex,
-          onTap: (index) => setState(() => _currentIndex = index),
+          onTap: (index) {
+            setState(() => _currentIndex = index);
+            // Refresh leaderboard data when the RANKS tab is selected.
+            if (index == 0) {
+              ref.read(leaderboardProvider.notifier).refresh();
+            }
+          },
           backgroundColor: AppTheme.background,
           selectedItemColor: AppTheme.hudAccent,
           unselectedItemColor: AppTheme.hudText.withValues(alpha: 0.3),
