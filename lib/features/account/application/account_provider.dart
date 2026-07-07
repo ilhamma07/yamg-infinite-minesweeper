@@ -89,20 +89,6 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
     return result;
   }
 
-  /// Links the current guest account with Apple.
-  Future<AuthResult> linkWithApple() async {
-    final authService = ref.read(authServiceProvider);
-    state = const AsyncValue.loading();
-    final result = await authService.linkWithApple();
-    if (!result.isSuccess) {
-      final currentUser = authService.currentUser;
-      state = AsyncValue.data(
-        currentUser != null ? UserAccount.fromFirebaseUser(currentUser) : null,
-      );
-    }
-    return result;
-  }
-
   /// Signs out and creates a new guest account.
   Future<AuthResult> signOut() async {
     final authService = ref.read(authServiceProvider);

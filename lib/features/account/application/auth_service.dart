@@ -1,12 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:math';
 
-import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../domain/guest_name_generator.dart';
 import '../domain/user_account.dart';
@@ -25,7 +21,7 @@ class AuthResult {
 ///
 /// Flow:
 /// 1. On first launch, automatically signs in anonymously (guest).
-/// 2. User can later link a Google or Apple account to preserve progress.
+/// 2. User can later link a Google account to preserve progress.
 /// 3. If the user already has a linked account, they stay signed in.
 class AuthService {
   AuthService({FirebaseAuth? auth}) : _auth = auth ?? FirebaseAuth.instance;
@@ -143,39 +139,6 @@ class AuthService {
   }
 
   // ---------------------------------------------------------------------------
-  // Apple Sign-In / Link
-  // ---------------------------------------------------------------------------
-
-  /// Links the current anonymous account with an Apple account.
-  Future<AuthResult> linkWithApple() async {
-    try {
-      // Generate a nonce for security
-      final rawNonce = _generateNonce();
-      final nonce = _sha256ofString(rawNonce);
-
-      final appleCredential = await SignInWithApple.getAppleIDCredential(
-        scopes: [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName],
-        nonce: nonce,
-      );
-
-      final oauthCredential = OAuthProvider(
-        'apple.com',
-      ).credential(idToken: appleCredential.identityToken, rawNonce: rawNonce);
-
-      return _linkOrSignIn(oauthCredential);
-    } on SignInWithAppleAuthorizationException catch (e) {
-      if (e.code == AuthorizationErrorCode.canceled) {
-        return const AuthResult.failure('Apple sign-in was cancelled');
-      }
-      return AuthResult.failure(e.message);
-    } on FirebaseAuthException catch (e) {
-      return AuthResult.failure(e.message ?? 'Failed to link Apple account');
-    } catch (e) {
-      return AuthResult.failure('Failed to link Apple account: $e');
-    }
-  }
-
-  // ---------------------------------------------------------------------------
   // Sign Out
   // ---------------------------------------------------------------------------
 
@@ -268,19 +231,5 @@ class AuthService {
     // Not anonymous — just sign in
     final result = await _auth.signInWithCredential(credential);
     return AuthResult.success(UserAccount.fromFirebaseUser(result.user!));
-  }
-
-  /// Generates a cryptographically secure random nonce.
-  String _generateNonce([int length = 32]) {
-    const charset = '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
-    final random = Random.secure();
-    return List.generate(length, (_) => charset[random.nextInt(charset.length)]).join();
-  }
-
-  /// Returns the SHA-256 hash of [input].
-  String _sha256ofString(String input) {
-    final bytes = utf8.encode(input);
-    final digest = sha256.convert(bytes);
-    return digest.toString();
   }
 }

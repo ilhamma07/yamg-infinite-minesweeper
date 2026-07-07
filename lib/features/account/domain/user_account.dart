@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 
 /// Represents the linked provider types.
-enum AccountProvider { anonymous, google, apple }
+enum AccountProvider { anonymous, google }
 
 /// Domain model wrapping a Firebase User into app-specific account info.
 class UserAccount {
@@ -21,8 +21,6 @@ class UserAccount {
       switch (info.providerId) {
         case 'google.com':
           providers.add(AccountProvider.google);
-        case 'apple.com':
-          providers.add(AccountProvider.apple);
       }
     }
     if (providers.isEmpty && user.isAnonymous) {
@@ -48,9 +46,6 @@ class UserAccount {
 
   /// Whether the user has linked a Google account.
   bool get isGoogleLinked => linkedProviders.contains(AccountProvider.google);
-
-  /// Whether the user has linked an Apple account.
-  bool get isAppleLinked => linkedProviders.contains(AccountProvider.apple);
 
   /// A display-friendly name, falling back to "Guest" for anonymous users.
   String get name => displayName ?? (isAnonymous ? 'Guest' : 'Player');

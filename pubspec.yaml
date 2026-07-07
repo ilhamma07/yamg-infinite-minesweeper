@@ -20,8 +20,7 @@ dependencies:
 
   # Social sign-in (for account linking)
   google_sign_in: ^7.2.0
-  sign_in_with_apple: ^8.1.0
-  crypto: ^3.0.7
+  # ponytail: apple sign-in removed, add back when needed with sign_in_with_apple + crypto
 
   # Environment config
   flutter_dotenv: ^6.0.1

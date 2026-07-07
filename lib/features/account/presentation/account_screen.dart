@@ -12,7 +12,7 @@ import '../domain/user_account.dart';
 
 /// Account screen showing current user status and sign-in options.
 ///
-/// - Guest users see options to link Google or Apple accounts.
+/// - Guest users see options to link Google accounts.
 /// - Linked users see their account info and can sign out.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
@@ -157,14 +157,6 @@ class _AccountView extends ConsumerWidget {
                 icon: Icons.g_mobiledata,
                 onTap: () => _linkGoogle(context, ref),
               ),
-            if (Platform.isIOS) ...[
-              const SizedBox(height: 10),
-              _ActionButton(
-                label: 'LINK WITH APPLE',
-                icon: Icons.apple,
-                onTap: () => _linkApple(context, ref),
-              ),
-            ],
           ],
 
           // Connected accounts (shown for linked users)
@@ -179,29 +171,13 @@ class _AccountView extends ConsumerWidget {
                 trailingIcon: Icons.check_circle,
                 trailingColor: AppTheme.hudAccent,
               ),
-            if (account.isAppleLinked)
-              _InfoTile(
-                icon: Icons.apple,
-                label: 'Apple',
-                subtitle: account.email ?? 'Connected',
-                trailingIcon: Icons.check_circle,
-                trailingColor: AppTheme.hudAccent,
-              ),
-            // Allow linking additional providers
+            // Allow linking Google if not yet linked
             if (!account.isGoogleLinked && (Platform.isAndroid || Platform.isIOS)) ...[
               const SizedBox(height: 10),
               _ActionButton(
                 label: 'LINK GOOGLE',
                 icon: Icons.g_mobiledata,
                 onTap: () => _linkGoogle(context, ref),
-              ),
-            ],
-            if (!account.isAppleLinked && Platform.isIOS) ...[
-              const SizedBox(height: 10),
-              _ActionButton(
-                label: 'LINK APPLE',
-                icon: Icons.apple,
-                onTap: () => _linkApple(context, ref),
               ),
             ],
           ],
@@ -258,13 +234,6 @@ class _AccountView extends ConsumerWidget {
 
   Future<void> _linkGoogle(BuildContext context, WidgetRef ref) async {
     final result = await ref.read(accountProvider.notifier).linkWithGoogle();
-    if (!result.isSuccess && context.mounted) {
-      _showError(context, result.error!);
-    }
-  }
-
-  Future<void> _linkApple(BuildContext context, WidgetRef ref) async {
-    final result = await ref.read(accountProvider.notifier).linkWithApple();
     if (!result.isSuccess && context.mounted) {
       _showError(context, result.error!);
     }
