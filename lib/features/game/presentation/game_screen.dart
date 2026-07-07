@@ -435,10 +435,10 @@ class _GridPainter extends CustomPainter {
           // Hidden cell
           canvas.drawRRect(rect, hiddenPaint);
           canvas.drawRRect(rect, hiddenBorderPaint);
-          // Show power-up indicator only on frontier cells (hidden cells
-          // adjacent to at least one revealed cell). This prevents players
-          // from scanning the map to cherry-pick power-ups without playing.
-          if (hasStarted && !game.collectedPowerUps.contains(key) && _isOnFrontier(x, y)) {
+          // Show power-up indicator on hidden cells near revealed cells
+          // (within ~4 tiles). This gives players a hint about nearby
+          // power-ups without letting them scan far-off unexplored areas.
+          if (hasStarted && !game.collectedPowerUps.contains(key) && _isNearRevealed(x, y)) {
             final pu = world.powerUpAt(x, y);
             if (pu != null) {
               _drawPowerUpIcon(canvas, sx, sy, cellW, cellH, pu);
@@ -644,15 +644,32 @@ class _GridPainter extends CustomPainter {
     }
   }
 
-  /// Whether a hidden cell is on the frontier (adjacent to a revealed cell).
-  bool _isOnFrontier(int x, int y) {
-    for (final (dx, dy) in kNeighborOffsets) {
-      final neighbor = game.revealedCells[CellState.key(x + dx, y + dy)];
-      if (neighbor != null && neighbor.status == CellStatus.revealed) {
-        return true;
+  /// Whether a hidden cell is near a revealed cell (within 4 tiles).
+  /// Searches in expanding rings (distance 1, 2, 3, 4) so that cells
+  /// on the frontier short-circuit after checking only 8 neighbours.
+  bool _isNearRevealed(int x, int y) {
+    const int maxRadius = 4;
+    for (int r = 1; r <= maxRadius; r++) {
+      // Walk the perimeter of the square at Chebyshev distance r.
+      for (int d = -r; d <= r; d++) {
+        // Top and bottom edges of the ring.
+        if (_isRevealed(x + d, y - r) || _isRevealed(x + d, y + r)) {
+          return true;
+        }
+        // Left and right edges (skip corners already covered above).
+        if (d > -r && d < r) {
+          if (_isRevealed(x - r, y + d) || _isRevealed(x + r, y + d)) {
+            return true;
+          }
+        }
       }
     }
     return false;
+  }
+
+  bool _isRevealed(int x, int y) {
+    final cell = game.revealedCells[CellState.key(x, y)];
+    return cell != null && cell.status == CellStatus.revealed;
   }
 
   @override

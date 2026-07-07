@@ -167,6 +167,9 @@ class GameNotifier extends Notifier<GameState> {
   }
 
   /// Toggle flag on a hidden cell.
+  /// When flagging a cell adjacent to a revealed numbered tile, any
+  /// power-up on that cell is collected — this lets players obtain
+  /// power-ups that sit on mine tiles without triggering game over.
   void toggleFlag(int x, int y) {
     if (!state.isPlaying) return;
 
@@ -187,7 +190,30 @@ class GameNotifier extends Notifier<GameState> {
     final cell = _world.generateCell(x, y);
     final newCells = Map<String, CellState>.from(state.revealedCells);
     newCells[key] = cell.copyWith(status: CellStatus.flagged);
-    state = state.copyWith(revealedCells: newCells);
+
+    // Collect power-up when flagging next to a revealed numbered tile.
+    var doubleLeft = state.doubleScoreLeft;
+    final collected = Set<String>.from(state.collectedPowerUps);
+    if (!collected.contains(key) && _isAdjacentToRevealedNumber(x, y)) {
+      final pu = _world.powerUpAt(x, y);
+      if (pu != null) {
+        collected.add(key);
+        switch (pu) {
+          case PowerUpType.hint:
+            ref.read(inventoryProvider.notifier).addHints(1);
+          case PowerUpType.extraLife:
+            ref.read(inventoryProvider.notifier).addLives(1);
+          case PowerUpType.doubleScore:
+            doubleLeft += kDoubleScoreDuration;
+        }
+      }
+    }
+
+    state = state.copyWith(
+      revealedCells: newCells,
+      doubleScoreLeft: doubleLeft,
+      collectedPowerUps: collected,
+    );
   }
 
   /// Restart the game with a new seed.
@@ -513,5 +539,18 @@ class GameNotifier extends Notifier<GameState> {
 
     // Clear any saved game — this run is over.
     ref.read(saveGameProvider.notifier).clear();
+  }
+
+  /// Whether a cell has at least one adjacent revealed numbered tile.
+  bool _isAdjacentToRevealedNumber(int x, int y) {
+    for (final (dx, dy) in kNeighborOffsets) {
+      final neighbor = state.revealedCells[CellState.key(x + dx, y + dy)];
+      if (neighbor != null &&
+          neighbor.status == CellStatus.revealed &&
+          neighbor.adjacentMines > 0) {
+        return true;
+      }
+    }
+    return false;
   }
 }
