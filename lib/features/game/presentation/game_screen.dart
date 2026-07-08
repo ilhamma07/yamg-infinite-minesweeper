@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants.dart';
@@ -50,6 +49,15 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
   /// Minimum delay (ms) after a pan before taps are accepted.
   static const int _tapCooldownMs = 100;
 
+  /// Manual double-tap detection to avoid GestureDetector's ~300ms delay.
+  int _lastTapMs = 0;
+  (int, int)? _lastTapCell;
+  static const int _doubleTapWindowMs = 350;
+
+  /// Track pointer down to detect taps vs drags.
+  Offset? _pointerDownPos;
+  static const double _tapMoveSlopPx = 15.0;
+
   @override
   void initState() {
     super.initState();
@@ -97,21 +105,26 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
         body: Stack(
           children: [
             // --- Infinite Grid (single CustomPainter) ---
-            GestureDetector(
-              onScaleStart: _onScaleStart,
-              onScaleUpdate: _onScaleUpdate,
-              onScaleEnd: _onScaleEnd,
-              onDoubleTapDown: (details) => _onDoubleTap(details.localPosition),
-              onTapUp: (details) => _onTap(details.localPosition),
-              child: SizedBox.expand(
-                child: CustomPaint(
-                  painter: _GridPainter(
-                    camera: camera,
-                    game: game,
-                    world: world,
-                    themeType: themeType,
+            // Listener handles raw pointer events for taps (bypasses
+            // gesture arena so scale can't swallow quick second taps).
+            // GestureDetector only handles pan/zoom.
+            Listener(
+              onPointerDown: _onPointerDown,
+              onPointerUp: _onPointerUp,
+              child: GestureDetector(
+                onScaleStart: _onScaleStart,
+                onScaleUpdate: _onScaleUpdate,
+                onScaleEnd: _onScaleEnd,
+                child: SizedBox.expand(
+                  child: CustomPaint(
+                    painter: _GridPainter(
+                      camera: camera,
+                      game: game,
+                      world: world,
+                      themeType: themeType,
+                    ),
+                    size: Size.infinite,
                   ),
-                  size: Size.infinite,
                 ),
               ),
             ),
@@ -300,41 +313,67 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
     return (worldX.floor(), worldY.floor());
   }
 
-  /// Single tap → chord reveal on revealed numbered cell, flag otherwise.
-  /// On the very first tap of a new game, reveal instead of flagging so
-  /// the player can start with a single tap.
-  void _onTap(Offset position) {
+  /// Raw pointer down — record position for tap-vs-drag check.
+  void _onPointerDown(PointerDownEvent event) {
+    _pointerDownPos = event.localPosition;
+  }
+
+  /// Raw pointer up — if the finger didn't move much, treat as a tap.
+  /// Bypasses the gesture arena so scale gestures can't swallow it.
+  void _onPointerUp(PointerUpEvent event) {
+    final downPos = _pointerDownPos;
+    if (downPos == null) return;
+    _pointerDownPos = null;
+
+    // Ignore if finger dragged (it was a scroll, not a tap).
+    if ((event.localPosition - downPos).distance > _tapMoveSlopPx) return;
+
+    // Ignore taps right after a pan gesture ended.
     if (!_tapAllowed) return;
+
+    final position = event.localPosition;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final dt = now - _lastTapMs;
     final (x, y) = _screenToGrid(position);
+    final sameCell = _lastTapCell != null && _lastTapCell == (x, y);
+
+    _lastTapMs = now;
+    _lastTapCell = (x, y);
+
+    if (dt < _doubleTapWindowMs && sameCell) {
+      // Double tap on same cell → reveal.
+      // The first tap may have placed a flag — undo it before revealing.
+      _lastTapMs = 0; // reset so a third tap isn't another double
+      _lastTapCell = null;
+      final game = ref.read(gameProvider);
+      final key = CellState.key(x, y);
+      final cell = game.revealedCells[key];
+      if (cell != null && cell.status == CellStatus.flagged) {
+        ref.read(gameProvider.notifier).toggleFlag(x, y);
+      }
+      ref.read(gameProvider.notifier).revealCell(x, y);
+      return;
+    }
+
+    // Single tap
     final game = ref.read(gameProvider);
     final key = CellState.key(x, y);
     final cell = game.revealedCells[key];
 
-    // If tapping a revealed numbered cell → chord reveal
+    // Tapping a revealed numbered cell → chord reveal
     if (cell != null && cell.status == CellStatus.revealed && cell.adjacentMines > 0) {
-      HapticFeedback.mediumImpact();
       ref.read(gameProvider.notifier).revealCell(x, y);
       return;
     }
 
     // First tap of a new game → reveal (not flag)
     if (game.totalRevealed == 0 && cell == null) {
-      HapticFeedback.mediumImpact();
       ref.read(gameProvider.notifier).revealCell(x, y);
       return;
     }
 
     // Otherwise → toggle flag
-    HapticFeedback.lightImpact();
     ref.read(gameProvider.notifier).toggleFlag(x, y);
-  }
-
-  /// Double tap → reveal hidden cell.
-  void _onDoubleTap(Offset position) {
-    if (!_tapAllowed) return;
-    final (x, y) = _screenToGrid(position);
-    HapticFeedback.mediumImpact();
-    ref.read(gameProvider.notifier).revealCell(x, y);
   }
 }
 
