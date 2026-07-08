@@ -98,4 +98,93 @@ class LeaderboardService {
 
     return (higherCount.count ?? 0) + 1;
   }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Daily challenge leaderboard
+  // ─────────────────────────────────────────────────────────────
+
+  /// Today's date key in UTC (e.g. "2026-07-08").
+  static String get todayKey {
+    final now = DateTime.now().toUtc();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  CollectionReference get _dailyCollection => _firestore.collection('daily_scores');
+
+  /// Submit a daily challenge score. Only overwrites if the new score is higher.
+  Future<bool> submitDailyScore({
+    required String uid,
+    required String name,
+    required int score,
+    required int cellsRevealed,
+    String? photoUrl,
+  }) async {
+    final docId = '${todayKey}_$uid';
+    final docRef = _dailyCollection.doc(docId);
+    final doc = await docRef.get();
+
+    if (doc.exists) {
+      final existing = doc.data()! as Map<String, dynamic>;
+      final existingScore = existing['score'] as int? ?? 0;
+      if (score <= existingScore) return false;
+    }
+
+    final entry = LeaderboardEntry(
+      uid: uid,
+      name: name,
+      score: score,
+      cellsRevealed: cellsRevealed,
+      timestamp: DateTime.now(),
+      photoUrl: photoUrl,
+    );
+
+    await docRef.set({
+      ...entry.toFirestore(),
+      'date': todayKey,
+      'uid': uid,
+    });
+    return true;
+  }
+
+  /// Fetch today's top daily scores.
+  Future<List<LeaderboardEntry>> getDailyTopScores({int limit = 50}) async {
+    final snapshot = await _dailyCollection
+        .where('date', isEqualTo: todayKey)
+        .orderBy('score', descending: true)
+        .limit(limit)
+        .get();
+    return snapshot.docs.map((doc) {
+      final data = doc.data()! as Map<String, dynamic>;
+      return LeaderboardEntry(
+        uid: data['uid'] as String? ?? doc.id,
+        name: data['name'] as String? ?? 'Guest',
+        score: data['score'] as int? ?? 0,
+        cellsRevealed: data['cellsRevealed'] as int? ?? 0,
+        timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+        photoUrl: data['photoUrl'] as String?,
+      );
+    }).toList();
+  }
+
+  /// Get a user's rank in today's daily leaderboard.
+  Future<int?> getDailyUserRank(String uid) async {
+    final docId = '${todayKey}_$uid';
+    final userDoc = await _dailyCollection.doc(docId).get();
+    if (!userDoc.exists) return null;
+    final userData = userDoc.data()! as Map<String, dynamic>;
+    final userScore = userData['score'] as int? ?? 0;
+    final higherCount = await _dailyCollection
+        .where('date', isEqualTo: todayKey)
+        .where('score', isGreaterThan: userScore)
+        .count()
+        .get();
+    return (higherCount.count ?? 0) + 1;
+  }
+
+  /// Check whether the user has already submitted a daily score today.
+  Future<bool> hasDailyEntry(String uid) async {
+    final docId = '${todayKey}_$uid';
+    final doc = await _dailyCollection.doc(docId).get();
+    return doc.exists;
+  }
 }

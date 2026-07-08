@@ -5,10 +5,14 @@ import 'cell_state.dart';
 /// Overall game status.
 enum GameStatus { playing, gameOver }
 
+/// Game mode.
+enum GameMode { classic, daily }
+
 /// Immutable top-level game state.
 class GameState {
   const GameState({
     required this.seed,
+    this.mode = GameMode.classic,
     this.status = GameStatus.playing,
     this.revealedCells = const {},
     this.totalRevealed = 0,
@@ -21,6 +25,9 @@ class GameState {
 
   /// Seed for deterministic procedural generation.
   final int seed;
+
+  /// Game mode (classic or daily challenge).
+  final GameMode mode;
 
   /// Current game status.
   final GameStatus status;
@@ -57,8 +64,12 @@ class GameState {
   /// Whether double score is currently active.
   bool get isDoubleScoreActive => doubleScoreLeft > 0;
 
+  /// Whether this is a daily challenge game.
+  bool get isDaily => mode == GameMode.daily;
+
   GameState copyWith({
     int? seed,
+    GameMode? mode,
     GameStatus? status,
     Map<String, CellState>? revealedCells,
     int? totalRevealed,
@@ -69,6 +80,7 @@ class GameState {
     int? lifeSavedCount,
   }) => GameState(
     seed: seed ?? this.seed,
+    mode: mode ?? this.mode,
     status: status ?? this.status,
     revealedCells: revealedCells ?? this.revealedCells,
     totalRevealed: totalRevealed ?? this.totalRevealed,
@@ -83,6 +95,7 @@ class GameState {
     final cellList = revealedCells.values.map((c) => c.toJson()).toList();
     return jsonEncode({
       'seed': seed,
+      'mode': mode.index,
       'status': status.index,
       'cells': cellList,
       'totalRevealed': totalRevealed,
@@ -102,6 +115,7 @@ class GameState {
     final collected = json['collectedPowerUps'] as List?;
     return GameState(
       seed: json['seed'] as int,
+      mode: GameMode.values[(json['mode'] as int?) ?? 0],
       status: GameStatus.values[json['status'] as int],
       revealedCells: cells,
       totalRevealed: json['totalRevealed'] as int,

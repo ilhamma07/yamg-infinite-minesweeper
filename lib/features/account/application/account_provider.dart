@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../game/application/high_score_provider.dart';
 import '../../game/application/inventory_provider.dart';
+import '../../game/application/save_game_provider.dart';
 import '../../leaderboard/application/leaderboard_provider.dart';
 import '../domain/user_account.dart';
 import 'auth_service.dart';
@@ -94,15 +95,18 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
       // Signed into an existing Google account (different UID).
       // Restore that account's leaderboard data locally.
       try {
-        final entry = await ref
-            .read(leaderboardServiceProvider)
-            .getUserEntry(result.account!.uid);
+        final lbService = ref.read(leaderboardServiceProvider);
+        final entry = await lbService.getUserEntry(result.account!.uid);
         if (entry != null) {
           await ref.read(highScoreProvider.notifier).restore(entry.score);
           await ref.read(inventoryProvider.notifier).restore(
             hints: entry.hints,
             lives: entry.lives,
           );
+        }
+        // Restore daily challenge completion state from Firestore.
+        if (await lbService.hasDailyEntry(result.account!.uid)) {
+          await ref.read(dailyCompletedProvider.notifier).markCompleted();
         }
       } catch (e) {
         debugPrint('Failed to restore leaderboard data: $e');
@@ -164,6 +168,12 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
       await ref.read(inventoryProvider.notifier).reset();
     } catch (e) {
       debugPrint('Failed to reset inventory: $e');
+    }
+    try {
+      await ref.read(dailySaveProvider.notifier).clear();
+      await ref.read(dailyCompletedProvider.notifier).reset();
+    } catch (e) {
+      debugPrint('Failed to reset daily challenge: $e');
     }
   }
 }

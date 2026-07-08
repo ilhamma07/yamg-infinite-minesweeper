@@ -136,9 +136,10 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
               right: 0,
               child: SafeArea(
                 child: GameHud(
+                  isDaily: game.isDaily,
                   onPause: game.isPlaying ? () => setState(() => _isPaused = true) : null,
-                  onHintUsed: game.isPlaying ? _onHintUsed : null,
-                  onBuy: () {
+                  onHintUsed: game.isPlaying && !game.isDaily ? _onHintUsed : null,
+                  onBuy: game.isDaily ? null : () {
                     Navigator.of(
                       context,
                     ).push(MaterialPageRoute<void>(builder: (_) => const ShopScreen(showBackButton: true)));
@@ -148,7 +149,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
             ),
 
             // --- Double Score Indicator (bottom of screen) ---
-            if (game.isDoubleScoreActive)
+            if (game.isDoubleScoreActive && !game.isDaily)
               Positioned(
                 bottom: 0,
                 left: 0,
@@ -202,7 +203,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
             if (game.isGameOver) const GameOverOverlay(),
 
             // --- Life Saved Popup ---
-            if (_lifeSavedVisible)
+            if (_lifeSavedVisible && !game.isDaily)
               Center(
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.0, end: 1.0),
@@ -510,7 +511,7 @@ class _GridPainter extends CustomPainter {
           // Show power-up indicator on hidden cells near revealed cells
           // (within ~4 tiles). This gives players a hint about nearby
           // power-ups without letting them scan far-off unexplored areas.
-          if (hasStarted && !game.collectedPowerUps.contains(key) && _isNearRevealed(x, y)) {
+          if (hasStarted && !game.isDaily && !game.collectedPowerUps.contains(key) && _isNearRevealed(x, y)) {
             final pu = world.powerUpAt(x, y);
             if (pu != null) {
               _drawPowerUpIcon(canvas, sx, sy, cellW, cellH, pu);

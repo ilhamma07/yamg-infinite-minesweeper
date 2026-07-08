@@ -39,11 +39,13 @@ class GameNotifier extends Notifier<GameState> {
 
   /// Collect power-ups from newly revealed cells and return updated tallies.
   /// Hints and lives are routed to the persistent [inventoryProvider].
+  /// Skipped entirely in daily mode.
   ({int doubleLeft, Set<String> collected}) _collectPowerUps(
     List<RevealedCellInfo> revealed, {
     required int doubleLeft,
     required Set<String> collected,
   }) {
+    if (state.isDaily) return (doubleLeft: doubleLeft, collected: collected);
     final newCollected = Set<String>.from(collected);
     int addedHints = 0;
     int addedLives = 0;
@@ -76,11 +78,13 @@ class GameNotifier extends Notifier<GameState> {
 
   /// Collect a power-up from a single cell (used by flagging and life-save).
   /// Returns updated (doubleLeft, collected) like [_collectPowerUps].
+  /// Skipped entirely in daily mode.
   ({int doubleLeft, Set<String> collected}) _collectSinglePowerUp(
     int x, int y, {
     required int doubleLeft,
     required Set<String> collected,
   }) {
+    if (state.isDaily) return (doubleLeft: doubleLeft, collected: collected);
     final cellKey = CellState.key(x, y);
     if (collected.contains(cellKey)) {
       return (doubleLeft: doubleLeft, collected: collected);
@@ -155,6 +159,11 @@ class GameNotifier extends Notifier<GameState> {
     final cell = _world.generateCell(x, y);
 
     if (cell.isMine) {
+      // Daily mode: no lives, always game over
+      if (state.isDaily) {
+        _triggerGameOver(cell);
+        return;
+      }
       // Use extra life if available
       final inv = ref.read(inventoryProvider);
       if (inv.lives > 0) {
@@ -247,6 +256,17 @@ class GameNotifier extends Notifier<GameState> {
     ref.read(saveGameProvider.notifier).clear();
   }
 
+  /// Start a daily challenge game. Same seed for everyone on the same day.
+  void startDaily() {
+    final now = DateTime.now().toUtc();
+    // ponytail: date-based seed — same for all users on the same UTC day
+    final dailySeed = now.year * 10000 + now.month * 100 + now.day;
+    _world = WorldGenerator(dailySeed);
+    state = GameState(seed: dailySeed, mode: GameMode.daily);
+    ref.read(scoreProvider.notifier).reset();
+    ref.read(saveGameProvider.notifier).clear();
+  }
+
   /// Load a previously saved game state.
   void loadState(GameState savedState) {
     _world = WorldGenerator(
@@ -261,6 +281,7 @@ class GameNotifier extends Notifier<GameState> {
   /// revealed cell at the frontier. Returns the hinted cell coordinates,
   /// or null if no hint was available.
   (int, int)? useHint() {
+    if (state.isDaily) return null; // No hints in daily mode
     final inv = ref.read(inventoryProvider);
     if (!state.isPlaying || inv.hints <= 0) return null;
 
@@ -425,13 +446,15 @@ class GameNotifier extends Notifier<GameState> {
 
     // Handle mines — use lives if available, otherwise game over
     for (final (mx, my) in mines) {
-      final inv = ref.read(inventoryProvider);
-      if (inv.lives > 0) {
-        _consumeLife(_world.generateCell(mx, my));
-      } else {
-        _triggerGameOver(_world.generateCell(mx, my));
-        return;
+      if (!state.isDaily) {
+        final inv = ref.read(inventoryProvider);
+        if (inv.lives > 0) {
+          _consumeLife(_world.generateCell(mx, my));
+          continue;
+        }
       }
+      _triggerGameOver(_world.generateCell(mx, my));
+      return;
     }
 
     if (safe.isEmpty) return;

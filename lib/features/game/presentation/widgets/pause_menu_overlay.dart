@@ -15,6 +15,7 @@ class PauseMenuOverlay extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final game = ref.watch(gameProvider);
     return Container(
       color: AppTheme.overlayBackground,
       child: Center(
@@ -73,28 +74,30 @@ class PauseMenuOverlay extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
 
-            // Restart
-            SizedBox(
-              width: 200,
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  ref.read(gameProvider.notifier).restart();
-                  ref.read(cameraProvider.notifier).reset();
-                  onResume();
-                },
-                icon: const Icon(Icons.refresh, size: 20),
-                label: const Text(
-                  'RESTART',
-                  style: TextStyle(letterSpacing: 3, fontFamily: 'monospace'),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.gameOverText,
-                  side: BorderSide(color: AppTheme.gameOverText.withValues(alpha: 0.5), width: 1.5),
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            // Restart — not available in daily mode (one attempt only)
+            if (!game.isDaily) ...[
+              SizedBox(
+                width: 200,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    ref.read(gameProvider.notifier).restart();
+                    ref.read(cameraProvider.notifier).reset();
+                    onResume();
+                  },
+                  icon: const Icon(Icons.refresh, size: 20),
+                  label: const Text(
+                    'RESTART',
+                    style: TextStyle(letterSpacing: 3, fontFamily: 'monospace'),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.gameOverText,
+                    side: BorderSide(color: AppTheme.gameOverText.withValues(alpha: 0.5), width: 1.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -108,7 +111,11 @@ class PauseMenuOverlay extends ConsumerWidget {
 
     // Only save if the game is in progress and has started
     if (game.isPlaying && game.hasStarted) {
-      await ref.read(saveGameProvider.notifier).save(game: game, score: score, camera: camera);
+      if (game.isDaily) {
+        await ref.read(dailySaveProvider.notifier).save(game: game, score: score, camera: camera);
+      } else {
+        await ref.read(saveGameProvider.notifier).save(game: game, score: score, camera: camera);
+      }
     }
 
     if (context.mounted) {

@@ -99,3 +99,60 @@ class LeaderboardNotifier extends Notifier<LeaderboardState> {
     }
   }
 }
+
+/// Manages the daily challenge leaderboard.
+final dailyLeaderboardProvider =
+    NotifierProvider<DailyLeaderboardNotifier, LeaderboardState>(
+  DailyLeaderboardNotifier.new,
+);
+
+class DailyLeaderboardNotifier extends Notifier<LeaderboardState> {
+  @override
+  LeaderboardState build() {
+    Future.microtask(() => refresh());
+    return const LeaderboardState(isLoading: true);
+  }
+
+  Future<void> refresh() async {
+    state = const LeaderboardState(isLoading: true);
+    try {
+      final service = ref.read(leaderboardServiceProvider);
+      final entries = await service.getDailyTopScores();
+
+      int? rank;
+      try {
+        final account = ref.read(accountProvider).value;
+        if (account != null) {
+          rank = await service.getDailyUserRank(account.uid);
+        }
+      } catch (_) {}
+
+      state = LeaderboardState(entries: entries, userRank: rank);
+    } catch (e) {
+      debugPrint('Daily leaderboard fetch error: $e');
+      state = const LeaderboardState(error: 'Failed to load daily leaderboard');
+    }
+  }
+
+  Future<void> submitScore({
+    required String uid,
+    required String name,
+    required int score,
+    required int cellsRevealed,
+    String? photoUrl,
+  }) async {
+    try {
+      final service = ref.read(leaderboardServiceProvider);
+      await service.submitDailyScore(
+        uid: uid,
+        name: name,
+        score: score,
+        cellsRevealed: cellsRevealed,
+        photoUrl: photoUrl,
+      );
+      await refresh();
+    } catch (e) {
+      debugPrint('Daily leaderboard submit error: $e');
+    }
+  }
+}

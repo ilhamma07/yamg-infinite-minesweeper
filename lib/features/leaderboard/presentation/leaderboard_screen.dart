@@ -8,13 +8,23 @@ import '../application/leaderboard_provider.dart';
 import '../domain/leaderboard_entry.dart';
 
 /// Leaderboard screen showing the top global scores from Firestore.
-class LeaderboardScreen extends ConsumerWidget {
+/// Toggles between ALL TIME and DAILY CHALLENGE.
+class LeaderboardScreen extends ConsumerStatefulWidget {
   const LeaderboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LeaderboardScreen> createState() => _LeaderboardScreenState();
+}
+
+class _LeaderboardScreenState extends ConsumerState<LeaderboardScreen> {
+  bool _showDaily = false;
+
+  @override
+  Widget build(BuildContext context) {
     ref.watch(themeProvider);
-    final lb = ref.watch(leaderboardProvider);
+    final lb = _showDaily
+        ? ref.watch(dailyLeaderboardProvider)
+        : ref.watch(leaderboardProvider);
     final account = ref.watch(accountProvider).value;
 
     return Scaffold(
@@ -36,7 +46,83 @@ class LeaderboardScreen extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+
+            // Toggle: ALL TIME / DAILY CHALLENGE
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() => _showDaily = false),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: !_showDaily
+                                  ? AppTheme.hudAccent
+                                  : AppTheme.hudText.withValues(alpha: 0.1),
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          'ALL TIME',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: !_showDaily
+                                ? AppTheme.hudAccent
+                                : AppTheme.hudText.withValues(alpha: 0.4),
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'monospace',
+                            letterSpacing: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() => _showDaily = true);
+                        ref.read(dailyLeaderboardProvider.notifier).refresh();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: _showDaily
+                                  ? AppTheme.hudScore
+                                  : AppTheme.hudText.withValues(alpha: 0.1),
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          'DAILY CHALLENGE',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: _showDaily
+                                ? AppTheme.hudScore
+                                : AppTheme.hudText.withValues(alpha: 0.4),
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: 'monospace',
+                            letterSpacing: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 8),
 
             // Current user rank banner
             if (lb.userRank != null && account != null)
@@ -51,14 +137,18 @@ class LeaderboardScreen extends ConsumerWidget {
                   : lb.error != null
                   ? _ErrorView(
                       error: lb.error!,
-                      onRetry: () => ref.read(leaderboardProvider.notifier).refresh(),
+                      onRetry: () => _showDaily
+                          ? ref.read(dailyLeaderboardProvider.notifier).refresh()
+                          : ref.read(leaderboardProvider.notifier).refresh(),
                     )
                   : lb.entries.isEmpty
                   ? _EmptyView()
                   : RefreshIndicator(
                       color: AppTheme.hudAccent,
                       backgroundColor: AppTheme.background,
-                      onRefresh: () => ref.read(leaderboardProvider.notifier).refresh(),
+                      onRefresh: () => _showDaily
+                          ? ref.read(dailyLeaderboardProvider.notifier).refresh()
+                          : ref.read(leaderboardProvider.notifier).refresh(),
                       child: ListView.builder(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         itemCount: lb.entries.length,

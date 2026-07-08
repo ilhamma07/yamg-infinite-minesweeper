@@ -18,6 +18,8 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final highScore = ref.watch(highScoreProvider);
     final hasSavedGame = ref.watch(saveGameProvider);
+    final hasDailySave = ref.watch(dailySaveProvider);
+    final dailyCompleted = ref.watch(dailyCompletedProvider);
     ref.watch(themeProvider);
 
     return Scaffold(
@@ -148,6 +150,80 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+
+            const SizedBox(height: 24),
+
+            // Daily challenge button
+            if (dailyCompleted)
+              // Already completed today
+              SizedBox(
+                width: 220,
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: null,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.hudText.withValues(alpha: 0.3),
+                    side: BorderSide(color: AppTheme.hudText.withValues(alpha: 0.15), width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text(
+                    'DAILY CHALLENGE',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 3,
+                    ),
+                  ),
+                ),
+              )
+            else if (hasDailySave)
+              // Continue today's daily
+              SizedBox(
+                width: 220,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () => _continueDaily(context, ref),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.hudScore,
+                    foregroundColor: AppTheme.background,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
+                  ),
+                  child: const Text(
+                    'CONTINUE DAILY',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 3,
+                    ),
+                  ),
+                ),
+              )
+            else
+              // Start new daily
+              SizedBox(
+                width: 220,
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: () => _startDailyChallenge(context, ref),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.hudScore,
+                    side: BorderSide(color: AppTheme.hudScore.withValues(alpha: 0.5), width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text(
+                    'DAILY CHALLENGE',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 3,
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -157,6 +233,30 @@ class HomeScreen extends ConsumerWidget {
   void _startNewGame(BuildContext context, WidgetRef ref) {
     ref.read(gameProvider.notifier).restart();
     ref.read(cameraProvider.notifier).reset();
+
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
+  }
+
+  void _startDailyChallenge(BuildContext context, WidgetRef ref) {
+    ref.read(gameProvider.notifier).startDaily();
+    ref.read(cameraProvider.notifier).reset();
+
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
+  }
+
+  Future<void> _continueDaily(BuildContext context, WidgetRef ref) async {
+    final saved = await ref.read(dailySaveProvider.notifier).load();
+    if (!context.mounted) return;
+
+    if (saved == null) {
+      // Save expired or corrupted — start fresh
+      _startDailyChallenge(context, ref);
+      return;
+    }
+
+    ref.read(gameProvider.notifier).loadState(saved.game);
+    ref.read(scoreProvider.notifier).loadState(saved.score);
+    ref.read(cameraProvider.notifier).loadState(saved.camera);
 
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
   }

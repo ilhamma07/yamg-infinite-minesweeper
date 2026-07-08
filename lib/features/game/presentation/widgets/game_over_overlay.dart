@@ -7,6 +7,7 @@ import '../../../leaderboard/application/leaderboard_provider.dart';
 import '../../application/camera_provider.dart';
 import '../../application/game_provider.dart';
 import '../../application/high_score_provider.dart';
+import '../../application/save_game_provider.dart';
 import '../../application/score_provider.dart';
 
 /// Full-screen overlay shown when the player taps a mine.
@@ -30,22 +31,43 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
         _scoreSaved = true;
         final score = ref.read(scoreProvider).totalScore.toInt();
         final cellsRevealed = ref.read(gameProvider).totalRevealed;
-        ref.read(highScoreProvider.notifier).submit(score).then((newBest) {
-          if (mounted) setState(() => _isNewBest = newBest);
-        });
+        final isDaily = ref.read(gameProvider).isDaily;
+
+        // Only update local high score for classic mode.
+        if (!isDaily) {
+          ref.read(highScoreProvider.notifier).submit(score).then((newBest) {
+            if (mounted) setState(() => _isNewBest = newBest);
+          });
+        } else {
+          // Mark today's daily as completed and clear the save.
+          ref.read(dailyCompletedProvider.notifier).markCompleted();
+          ref.read(dailySaveProvider.notifier).clear();
+        }
 
         // Submit to Firestore leaderboard.
         final account = ref.read(accountProvider).value;
         if (account != null) {
-          ref
-              .read(leaderboardProvider.notifier)
-              .submitScore(
-                uid: account.uid,
-                name: account.name,
-                score: score,
-                cellsRevealed: cellsRevealed,
-                photoUrl: account.photoUrl,
-              );
+          if (isDaily) {
+            ref
+                .read(dailyLeaderboardProvider.notifier)
+                .submitScore(
+                  uid: account.uid,
+                  name: account.name,
+                  score: score,
+                  cellsRevealed: cellsRevealed,
+                  photoUrl: account.photoUrl,
+                );
+          } else {
+            ref
+                .read(leaderboardProvider.notifier)
+                .submitScore(
+                  uid: account.uid,
+                  name: account.name,
+                  score: score,
+                  cellsRevealed: cellsRevealed,
+                  photoUrl: account.photoUrl,
+                );
+          }
         }
       }
     });
@@ -54,6 +76,7 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
   @override
   Widget build(BuildContext context) {
     final score = ref.watch(scoreProvider);
+    final game = ref.watch(gameProvider);
     final baseScore = (score.totalScore - score.flagBonus).toInt();
 
     return Container(
@@ -72,6 +95,19 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
                 letterSpacing: 6,
               ),
             ),
+            if (game.isDaily) ...[
+              const SizedBox(height: 8),
+              Text(
+                'DAILY CHALLENGE',
+                style: TextStyle(
+                  color: AppTheme.hudScore.withValues(alpha: 0.7),
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'monospace',
+                  letterSpacing: 3,
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
 
             // --- Score breakdown ---
@@ -160,24 +196,27 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
-                const SizedBox(width: 16),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    ref.read(gameProvider.notifier).restart();
-                    ref.read(cameraProvider.notifier).reset();
-                  },
-                  icon: const Icon(Icons.refresh, size: 20),
-                  label: const Text(
-                    'RESTART',
-                    style: TextStyle(letterSpacing: 3, fontFamily: 'monospace'),
+                // No restart for daily — one attempt only
+                if (!game.isDaily) ...[
+                  const SizedBox(width: 16),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      ref.read(gameProvider.notifier).restart();
+                      ref.read(cameraProvider.notifier).reset();
+                    },
+                    icon: const Icon(Icons.refresh, size: 20),
+                    label: const Text(
+                      'RESTART',
+                      style: TextStyle(letterSpacing: 3, fontFamily: 'monospace'),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.hudAccent,
+                      side: BorderSide(color: AppTheme.hudAccent, width: 1.5),
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
                   ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppTheme.hudAccent,
-                    side: BorderSide(color: AppTheme.hudAccent, width: 1.5),
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
+                ],
               ],
             ),
           ],

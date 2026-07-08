@@ -7,8 +7,9 @@ import '../../application/score_provider.dart';
 
 /// Heads-Up Display showing score, power-ups (with buy buttons), and pause.
 class GameHud extends ConsumerWidget {
-  const GameHud({super.key, this.onPause, this.onHintUsed, this.onBuy});
+  const GameHud({super.key, this.isDaily = false, this.onPause, this.onHintUsed, this.onBuy});
 
+  final bool isDaily;
   final VoidCallback? onPause;
 
   /// Called when the hint badge is tapped (caller handles useHint + camera pan).
@@ -52,26 +53,29 @@ class GameHud extends ConsumerWidget {
             ),
           ),
 
-          // Extra lives — always visible
-          _PowerUpBadge(
-            icon: Icons.favorite,
-            count: inventory.lives,
-            iconColor: AppTheme.powerUpLife,
-            onBuy: onBuy,
-          ),
+          // Extra lives — hidden in daily mode
+          if (!isDaily) ...[
+            _PowerUpBadge(
+              icon: Icons.favorite,
+              count: inventory.lives,
+              iconColor: AppTheme.powerUpLife,
+              onBuy: onBuy,
+            ),
 
-          const SizedBox(width: 6),
+            const SizedBox(width: 6),
 
-          // Hints — always visible, tappable to use
-          _PowerUpBadge(
-            icon: Icons.lightbulb_outline,
-            count: inventory.hints,
-            iconColor: AppTheme.powerUpHint,
-            onUse: inventory.hints > 0 ? onHintUsed : null,
-            onBuy: onBuy,
-          ),
+            // Hints — tappable to use
+            _PowerUpBadge(
+              icon: Icons.lightbulb_outline,
+              count: inventory.hints,
+              iconColor: AppTheme.powerUpHint,
+              onUse: inventory.hints > 0 ? onHintUsed : null,
+              onBuy: onBuy,
+            ),
 
-          const SizedBox(width: 12),
+            const SizedBox(width: 12),
+          ] else
+            const SizedBox(width: 12),
 
           // Pause button (right side)
           if (onPause != null)
