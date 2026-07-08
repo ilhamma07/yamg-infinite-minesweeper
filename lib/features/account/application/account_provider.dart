@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../game/application/high_score_provider.dart';
+import '../../game/application/inventory_provider.dart';
 import '../../leaderboard/application/leaderboard_provider.dart';
 import '../domain/user_account.dart';
 import 'auth_service.dart';
@@ -75,8 +77,11 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
   }
 
   /// Links the current guest account with Google.
+  /// If the Google account already exists, signs into it and restores
+  /// that account's leaderboard data (name, high score) locally.
   Future<AuthResult> linkWithGoogle() async {
     final authService = ref.read(authServiceProvider);
+    final previousUid = authService.currentUser?.uid;
     state = const AsyncValue.loading();
     final result = await authService.linkWithGoogle();
     if (!result.isSuccess) {
@@ -85,14 +90,36 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
       state = AsyncValue.data(
         currentUser != null ? UserAccount.fromFirebaseUser(currentUser) : null,
       );
+    } else if (result.account != null && result.account!.uid != previousUid) {
+      // Signed into an existing Google account (different UID).
+      // Restore that account's leaderboard data locally.
+      try {
+        final entry = await ref
+            .read(leaderboardServiceProvider)
+            .getUserEntry(result.account!.uid);
+        if (entry != null) {
+          await ref.read(highScoreProvider.notifier).restore(entry.score);
+          await ref.read(inventoryProvider.notifier).restore(
+            hints: entry.hints,
+            lives: entry.lives,
+          );
+        }
+      } catch (e) {
+        debugPrint('Failed to restore leaderboard data: $e');
+      }
     }
     return result;
   }
 
   /// Signs out and creates a new guest account.
+  /// Clears local high score and inventory but keeps the online leaderboard entry.
   Future<AuthResult> signOut() async {
     final authService = ref.read(authServiceProvider);
     state = const AsyncValue.loading();
+
+    // Only clear local data — keep the leaderboard entry online.
+    await _clearLocalData();
+
     final result = await authService.signOut();
     if (result.isSuccess) {
       // Create a new guest after sign-out
@@ -102,14 +129,41 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
   }
 
   /// Deletes the current account and creates a new guest account.
+  /// Removes the user's leaderboard entry and clears local data.
   Future<AuthResult> deleteAccount() async {
     final authService = ref.read(authServiceProvider);
+    final uid = authService.currentUser?.uid;
     state = const AsyncValue.loading();
+
+    // Delete online leaderboard entry + clear local data.
+    if (uid != null) {
+      try {
+        await ref.read(leaderboardServiceProvider).deleteEntry(uid);
+      } catch (e) {
+        debugPrint('Failed to delete leaderboard entry: $e');
+      }
+    }
+    await _clearLocalData();
+
     final result = await authService.deleteAccount();
     if (result.isSuccess) {
       // Create a new guest after deletion
       return signInAsGuest();
     }
     return result;
+  }
+
+  /// Resets local high score and inventory.
+  Future<void> _clearLocalData() async {
+    try {
+      await ref.read(highScoreProvider.notifier).reset();
+    } catch (e) {
+      debugPrint('Failed to reset local high score: $e');
+    }
+    try {
+      await ref.read(inventoryProvider.notifier).reset();
+    } catch (e) {
+      debugPrint('Failed to reset inventory: $e');
+    }
   }
 }

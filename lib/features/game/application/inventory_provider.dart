@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/prefs_provider.dart';
+import '../../account/application/account_provider.dart';
+import '../../leaderboard/application/leaderboard_provider.dart';
 
 const _hintsKey = 'inventory_hints';
 const _livesKey = 'inventory_lives';
@@ -64,9 +67,40 @@ class InventoryNotifier extends Notifier<InventoryState> {
     return true;
   }
 
+  /// Reset inventory to zero (e.g. on sign-out or account deletion).
+  Future<void> reset() async {
+    state = const InventoryState();
+    final prefs = await ref.read(sharedPrefsProvider.future);
+    await prefs.remove(_hintsKey);
+    await prefs.remove(_livesKey);
+  }
+
+  /// Restore inventory to specific values (e.g. from Firestore on account switch).
+  Future<void> restore({required int hints, required int lives}) async {
+    state = InventoryState(hints: hints, lives: lives);
+    await _persist();
+  }
+
   Future<void> _persist() async {
     final prefs = await ref.read(sharedPrefsProvider.future);
     await prefs.setInt(_hintsKey, state.hints);
     await prefs.setInt(_livesKey, state.lives);
+
+    // ponytail: fire-and-forget sync to Firestore, best-effort
+    _syncToFirestore();
+  }
+
+  void _syncToFirestore() {
+    try {
+      final uid = ref.read(accountProvider).value?.uid;
+      if (uid == null) return;
+      ref.read(leaderboardServiceProvider).syncInventory(
+        uid,
+        hints: state.hints,
+        lives: state.lives,
+      );
+    } catch (e) {
+      debugPrint('Failed to sync inventory to Firestore: $e');
+    }
   }
 }

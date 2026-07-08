@@ -57,6 +57,20 @@ class LeaderboardService {
     }
   }
 
+  /// Syncs the player's inventory (hints/lives) to their leaderboard doc.
+  /// Creates the doc with zero score if it doesn't exist yet.
+  Future<void> syncInventory(String uid, {required int hints, required int lives}) async {
+    await _collection.doc(uid).set(
+      {'hints': hints, 'lives': lives},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// Deletes a user's leaderboard entry.
+  Future<void> deleteEntry(String uid) async {
+    await _collection.doc(uid).delete();
+  }
+
   /// Fetches the top [limit] scores ordered by score descending.
   Future<List<LeaderboardEntry>> getTopScores({int limit = 50}) async {
     final snapshot = await _collection.orderBy('score', descending: true).limit(limit).get();

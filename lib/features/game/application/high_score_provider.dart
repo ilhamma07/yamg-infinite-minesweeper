@@ -27,4 +27,19 @@ class HighScoreNotifier extends Notifier<int> {
     }
     return false;
   }
+
+  /// Reset the local high score (e.g. on sign-out or account deletion).
+  Future<void> reset() async {
+    final prefs = await ref.read(sharedPrefsProvider.future);
+    await prefs.remove(_highScoreKey);
+    state = 0;
+  }
+
+  /// Set the local high score to a specific value (e.g. when restoring
+  /// from an existing account's leaderboard data).
+  Future<void> restore(int score) async {
+    final prefs = await ref.read(sharedPrefsProvider.future);
+    state = score;
+    await prefs.setInt(_highScoreKey, score);
+  }
 }
