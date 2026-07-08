@@ -1,5 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Reads Firebase configuration from environment variables loaded via `.env`.
@@ -29,10 +29,11 @@ class FirebaseEnv {
 
     final platform = defaultTargetPlatform;
 
+    // ponytail: only android + iOS runners exist, no web/desktop
     return switch (platform) {
       TargetPlatform.android => _android,
       TargetPlatform.iOS => _ios,
-      _ => kIsWeb ? _web : _android, // fallback to Android for desktop/other
+      _ => _android, // fallback for test/CI environments
     };
   }
 
@@ -62,15 +63,6 @@ class FirebaseEnv {
     projectId: _env('FIREBASE_PROJECT_ID'),
     storageBucket: _envOrNull('FIREBASE_STORAGE_BUCKET'),
     iosBundleId: _envOrNull('FIREBASE_IOS_BUNDLE_ID'),
-  );
-
-  static FirebaseOptions get _web => FirebaseOptions(
-    apiKey: _env('FIREBASE_WEB_API_KEY'),
-    appId: _env('FIREBASE_WEB_APP_ID'),
-    messagingSenderId: _env('FIREBASE_MESSAGING_SENDER_ID'),
-    projectId: _env('FIREBASE_PROJECT_ID'),
-    storageBucket: _envOrNull('FIREBASE_STORAGE_BUCKET'),
-    authDomain: _envOrNull('FIREBASE_WEB_AUTH_DOMAIN'),
   );
 
   // ---------------------------------------------------------------------------

@@ -23,29 +23,12 @@ class LeaderboardService {
     required int score,
     required int cellsRevealed,
     String? photoUrl,
-  }) async {
-    final docRef = _collection.doc(uid);
-    final doc = await docRef.get();
-
-    // Only update if the new score is higher than the stored one.
-    if (doc.exists) {
-      final existing = doc.data()! as Map<String, dynamic>;
-      final existingScore = existing['score'] as int? ?? 0;
-      if (score <= existingScore) return false;
-    }
-
-    final entry = LeaderboardEntry(
-      uid: uid,
-      name: name,
-      score: score,
-      cellsRevealed: cellsRevealed,
-      timestamp: DateTime.now(),
-      photoUrl: photoUrl,
-    );
-
-    await docRef.set(entry.toFirestore());
-    return true;
-  }
+  }) => _submitTo(
+    collection: _collection,
+    docId: uid,
+    uid: uid, name: name, score: score,
+    cellsRevealed: cellsRevealed, photoUrl: photoUrl,
+  );
 
   /// Updates the display name on an existing leaderboard entry.
   /// Does nothing if the user has no entry yet.
@@ -118,33 +101,13 @@ class LeaderboardService {
     required int score,
     required int cellsRevealed,
     String? photoUrl,
-  }) async {
-    final docId = '${todayKey}_$uid';
-    final docRef = _dailyCollection.doc(docId);
-    final doc = await docRef.get();
-
-    if (doc.exists) {
-      final existing = doc.data()! as Map<String, dynamic>;
-      final existingScore = existing['score'] as int? ?? 0;
-      if (score <= existingScore) return false;
-    }
-
-    final entry = LeaderboardEntry(
-      uid: uid,
-      name: name,
-      score: score,
-      cellsRevealed: cellsRevealed,
-      timestamp: DateTime.now(),
-      photoUrl: photoUrl,
-    );
-
-    await docRef.set({
-      ...entry.toFirestore(),
-      'date': todayKey,
-      'uid': uid,
-    });
-    return true;
-  }
+  }) => _submitTo(
+    collection: _dailyCollection,
+    docId: '${todayKey}_$uid',
+    uid: uid, name: name, score: score,
+    cellsRevealed: cellsRevealed, photoUrl: photoUrl,
+    extraFields: {'date': todayKey, 'uid': uid},
+  );
 
   /// Fetch today's top daily scores.
   Future<List<LeaderboardEntry>> getDailyTopScores({int limit = 50}) async {
@@ -186,5 +149,42 @@ class LeaderboardService {
     final docId = '${todayKey}_$uid';
     final doc = await _dailyCollection.doc(docId).get();
     return doc.exists;
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Shared submit helper
+  // ─────────────────────────────────────────────────────────────
+
+  /// ponytail: single compare-and-write path for both leaderboards.
+  Future<bool> _submitTo({
+    required CollectionReference collection,
+    required String docId,
+    required String uid,
+    required String name,
+    required int score,
+    required int cellsRevealed,
+    String? photoUrl,
+    Map<String, dynamic>? extraFields,
+  }) async {
+    final docRef = collection.doc(docId);
+    final doc = await docRef.get();
+
+    if (doc.exists) {
+      final existing = doc.data()! as Map<String, dynamic>;
+      final existingScore = existing['score'] as int? ?? 0;
+      if (score <= existingScore) return false;
+    }
+
+    final entry = LeaderboardEntry(
+      uid: uid,
+      name: name,
+      score: score,
+      cellsRevealed: cellsRevealed,
+      timestamp: DateTime.now(),
+      photoUrl: photoUrl,
+    );
+
+    await docRef.set({...entry.toFirestore(), ...?extraFields});
+    return true;
   }
 }

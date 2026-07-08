@@ -10,7 +10,6 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_riverpod: ^3.3.2
-  riverpod_annotation: ^4.0.3
   shared_preferences: ^2.5.5
 
   # Firebase

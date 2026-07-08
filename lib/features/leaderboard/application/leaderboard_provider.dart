@@ -42,71 +42,17 @@ final leaderboardProvider = NotifierProvider<LeaderboardNotifier, LeaderboardSta
   LeaderboardNotifier.new,
 );
 
-class LeaderboardNotifier extends Notifier<LeaderboardState> {
-  @override
-  LeaderboardState build() {
-    // Defer the initial fetch to avoid reading state before build() returns.
-    Future.microtask(() => refresh());
-    return const LeaderboardState(isLoading: true);
-  }
-
-  /// Fetches the top 50 scores and the current user's rank.
-  Future<void> refresh() async {
-    state = const LeaderboardState(isLoading: true);
-    try {
-      final service = ref.read(leaderboardServiceProvider);
-      final entries = await service.getTopScores();
-
-      // Get current user's rank if signed in.
-      int? rank;
-      try {
-        final account = ref.read(accountProvider).value;
-        if (account != null) {
-          rank = await service.getUserRank(account.uid);
-        }
-      } catch (_) {
-        // Account provider may not be ready yet — skip rank lookup.
-      }
-
-      state = LeaderboardState(entries: entries, userRank: rank);
-    } catch (e) {
-      debugPrint('Leaderboard fetch error: $e');
-      state = const LeaderboardState(error: 'Failed to load leaderboard');
-    }
-  }
-
-  /// Submits a score to the leaderboard and refreshes the data.
-  Future<void> submitScore({
-    required String uid,
-    required String name,
-    required int score,
-    required int cellsRevealed,
-    String? photoUrl,
-  }) async {
-    try {
-      final service = ref.read(leaderboardServiceProvider);
-      await service.submitScore(
-        uid: uid,
-        name: name,
-        score: score,
-        cellsRevealed: cellsRevealed,
-        photoUrl: photoUrl,
-      );
-      // Refresh so the new score appears in the list.
-      await refresh();
-    } catch (e) {
-      debugPrint('Leaderboard submit error: $e');
-    }
-  }
-}
-
 /// Manages the daily challenge leaderboard.
 final dailyLeaderboardProvider =
     NotifierProvider<DailyLeaderboardNotifier, LeaderboardState>(
   DailyLeaderboardNotifier.new,
 );
 
-class DailyLeaderboardNotifier extends Notifier<LeaderboardState> {
+/// Shared logic for both all-time and daily leaderboard notifiers.
+abstract class _LeaderboardNotifierBase extends Notifier<LeaderboardState> {
+  bool get _isDaily;
+  String get _errorLabel;
+
   @override
   LeaderboardState build() {
     Future.microtask(() => refresh());
@@ -117,20 +63,24 @@ class DailyLeaderboardNotifier extends Notifier<LeaderboardState> {
     state = const LeaderboardState(isLoading: true);
     try {
       final service = ref.read(leaderboardServiceProvider);
-      final entries = await service.getDailyTopScores();
+      final entries = _isDaily
+          ? await service.getDailyTopScores()
+          : await service.getTopScores();
 
       int? rank;
       try {
         final account = ref.read(accountProvider).value;
         if (account != null) {
-          rank = await service.getDailyUserRank(account.uid);
+          rank = _isDaily
+              ? await service.getDailyUserRank(account.uid)
+              : await service.getUserRank(account.uid);
         }
       } catch (_) {}
 
       state = LeaderboardState(entries: entries, userRank: rank);
     } catch (e) {
-      debugPrint('Daily leaderboard fetch error: $e');
-      state = const LeaderboardState(error: 'Failed to load daily leaderboard');
+      debugPrint('$_errorLabel fetch error: $e');
+      state = LeaderboardState(error: 'Failed to load $_errorLabel');
     }
   }
 
@@ -143,16 +93,34 @@ class DailyLeaderboardNotifier extends Notifier<LeaderboardState> {
   }) async {
     try {
       final service = ref.read(leaderboardServiceProvider);
-      await service.submitDailyScore(
-        uid: uid,
-        name: name,
-        score: score,
-        cellsRevealed: cellsRevealed,
-        photoUrl: photoUrl,
-      );
+      if (_isDaily) {
+        await service.submitDailyScore(
+          uid: uid, name: name, score: score,
+          cellsRevealed: cellsRevealed, photoUrl: photoUrl,
+        );
+      } else {
+        await service.submitScore(
+          uid: uid, name: name, score: score,
+          cellsRevealed: cellsRevealed, photoUrl: photoUrl,
+        );
+      }
       await refresh();
     } catch (e) {
-      debugPrint('Daily leaderboard submit error: $e');
+      debugPrint('$_errorLabel submit error: $e');
     }
   }
+}
+
+class LeaderboardNotifier extends _LeaderboardNotifierBase {
+  @override
+  bool get _isDaily => false;
+  @override
+  String get _errorLabel => 'leaderboard';
+}
+
+class DailyLeaderboardNotifier extends _LeaderboardNotifierBase {
+  @override
+  bool get _isDaily => true;
+  @override
+  String get _errorLabel => 'daily leaderboard';
 }
