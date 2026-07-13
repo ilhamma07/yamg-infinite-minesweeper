@@ -73,6 +73,8 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
     final result = await authService.signInAsGuest();
     if (!result.isSuccess) {
       state = AsyncValue.error(result.error!, StackTrace.current);
+    } else if (result.account != null) {
+      state = AsyncValue.data(result.account);
     }
     return result;
   }
@@ -111,6 +113,10 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
       } catch (e) {
         debugPrint('Failed to restore leaderboard data: $e');
       }
+      state = AsyncValue.data(result.account);
+    } else if (result.account != null) {
+      // Same UID — guest account was linked in place.
+      state = AsyncValue.data(result.account);
     }
     return result;
   }

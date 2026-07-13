@@ -205,14 +205,14 @@ class _AccountView extends ConsumerWidget {
               isDestructive: true,
               onTap: () => _signOut(context, ref),
             ),
+            const SizedBox(height: 10),
+            _ActionButton(
+              label: 'DELETE ACCOUNT',
+              icon: Icons.delete_forever_outlined,
+              isDestructive: true,
+              onTap: () => _deleteAccount(context, ref),
+            ),
           ],
-          const SizedBox(height: 10),
-          _ActionButton(
-            label: 'DELETE ACCOUNT',
-            icon: Icons.delete_forever_outlined,
-            isDestructive: true,
-            onTap: () => _deleteAccount(context, ref),
-          ),
           const SizedBox(height: 32),
 
           // User ID (debug info)

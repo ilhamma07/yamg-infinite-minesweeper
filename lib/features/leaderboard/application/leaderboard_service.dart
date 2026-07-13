@@ -26,11 +26,14 @@ class LeaderboardService {
   }) => _submitTo(
     collection: _collection,
     docId: uid,
-    uid: uid, name: name, score: score,
-    cellsRevealed: cellsRevealed, photoUrl: photoUrl,
+    uid: uid,
+    name: name,
+    score: score,
+    cellsRevealed: cellsRevealed,
+    photoUrl: photoUrl,
   );
 
-  /// Updates the display name on an existing leaderboard entry.
+  /// Updates the display name on existing leaderboard entries.
   /// Does nothing if the user has no entry yet.
   Future<void> updateName(String uid, String name) async {
     final docRef = _collection.doc(uid);
@@ -38,20 +41,30 @@ class LeaderboardService {
     if (doc.exists) {
       await docRef.update({'name': name});
     }
+
+    // Also update today's daily entry if it exists.
+    final dailyDocRef = _dailyCollection.doc('${todayKey}_$uid');
+    final dailyDoc = await dailyDocRef.get();
+    if (dailyDoc.exists) {
+      await dailyDocRef.update({'name': name});
+    }
   }
 
   /// Syncs the player's inventory (hints/lives) to their leaderboard doc.
   /// Creates the doc with zero score if it doesn't exist yet.
   Future<void> syncInventory(String uid, {required int hints, required int lives}) async {
-    await _collection.doc(uid).set(
-      {'hints': hints, 'lives': lives},
-      SetOptions(merge: true),
-    );
+    await _collection.doc(uid).set({'hints': hints, 'lives': lives}, SetOptions(merge: true));
   }
 
-  /// Deletes a user's leaderboard entry.
+  /// Deletes a user's leaderboard entry and all daily entries.
   Future<void> deleteEntry(String uid) async {
     await _collection.doc(uid).delete();
+
+    // Delete all daily_scores docs belonging to this user.
+    final dailyDocs = await _dailyCollection.where('uid', isEqualTo: uid).get();
+    for (final doc in dailyDocs.docs) {
+      await doc.reference.delete();
+    }
   }
 
   /// Fetches the top [limit] scores ordered by score descending.
@@ -104,8 +117,11 @@ class LeaderboardService {
   }) => _submitTo(
     collection: _dailyCollection,
     docId: '${todayKey}_$uid',
-    uid: uid, name: name, score: score,
-    cellsRevealed: cellsRevealed, photoUrl: photoUrl,
+    uid: uid,
+    name: name,
+    score: score,
+    cellsRevealed: cellsRevealed,
+    photoUrl: photoUrl,
     extraFields: {'date': todayKey, 'uid': uid},
   );
 
