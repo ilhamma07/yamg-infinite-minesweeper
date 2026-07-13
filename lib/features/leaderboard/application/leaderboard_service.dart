@@ -2,11 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../domain/leaderboard_entry.dart';
 
-/// Firestore service for the global leaderboard.
+/// Firestore service for leaderboards and user profiles.
 ///
-/// Uses a single `leaderboard` collection where each document is keyed
-/// by the user's UID. Only the player's best score is stored — if a new
-/// score is lower than the existing one, the submission is skipped.
+/// Collections:
+///   - `leaderboard`    – all-time best score per user, keyed by UID.
+///   - `daily_scores`   – daily challenge scores, keyed by `{date}_{uid}`.
+///   - `users`          – per-user profile & inventory, keyed by UID.
 class LeaderboardService {
   LeaderboardService({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -14,6 +15,13 @@ class LeaderboardService {
   final FirebaseFirestore _firestore;
 
   CollectionReference get _collection => _firestore.collection('leaderboard');
+  CollectionReference get _dailyCollection =>
+      _firestore.collection('daily_scores');
+  CollectionReference get _usersCollection => _firestore.collection('users');
+
+  // ─────────────────────────────────────────────────────────────
+  //  All-time leaderboard
+  // ─────────────────────────────────────────────────────────────
 
   /// Submits a score for the given user. Only overwrites if the new score
   /// is higher than the existing one. Returns `true` if the score was saved.
@@ -36,41 +44,20 @@ class LeaderboardService {
   /// Updates the display name on existing leaderboard entries.
   /// Does nothing if the user has no entry yet.
   Future<void> updateName(String uid, String name) async {
-    final docRef = _collection.doc(uid);
-    final doc = await docRef.get();
-    if (doc.exists) {
-      await docRef.update({'name': name});
-    }
-
-    // Also update today's daily entry if it exists.
-    final dailyDocRef = _dailyCollection.doc('${todayKey}_$uid');
-    final dailyDoc = await dailyDocRef.get();
-    if (dailyDoc.exists) {
-      await dailyDocRef.update({'name': name});
-    }
-  }
-
-  /// Syncs the player's inventory (hints/lives) to their leaderboard doc.
-  /// Creates the doc with zero score if it doesn't exist yet.
-  Future<void> syncInventory(String uid, {required int hints, required int lives}) async {
-    await _collection.doc(uid).set({'hints': hints, 'lives': lives}, SetOptions(merge: true));
-  }
-
-  /// Deletes a user's leaderboard entry and all daily entries.
-  Future<void> deleteEntry(String uid) async {
-    await _collection.doc(uid).delete();
-
-    // Delete all daily_scores docs belonging to this user.
-    final dailyDocs = await _dailyCollection.where('uid', isEqualTo: uid).get();
-    for (final doc in dailyDocs.docs) {
-      await doc.reference.delete();
-    }
+    // ponytail: parallel fire-and-ignore if doc doesn't exist
+    await Future.wait([
+      _collection.doc(uid).update({'name': name}).catchError((_) {}),
+      _dailyCollection
+          .doc('${todayKey}_$uid')
+          .update({'name': name})
+          .catchError((_) {}),
+    ]);
   }
 
   /// Fetches the top [limit] scores ordered by score descending.
   Future<List<LeaderboardEntry>> getTopScores({int limit = 50}) async {
-    final snapshot = await _collection.orderBy('score', descending: true).limit(limit).get();
-
+    final snapshot =
+        await _collection.orderBy('score', descending: true).limit(limit).get();
     return snapshot.docs.map(LeaderboardEntry.fromFirestore).toList();
   }
 
@@ -90,7 +77,11 @@ class LeaderboardService {
     final userScore = userData['score'] as int? ?? 0;
 
     // Count how many players have a higher score.
-    final higherCount = await _collection.where('score', isGreaterThan: userScore).count().get();
+    final higherCount =
+        await _collection
+            .where('score', isGreaterThan: userScore)
+            .count()
+            .get();
 
     return (higherCount.count ?? 0) + 1;
   }
@@ -104,8 +95,6 @@ class LeaderboardService {
     final now = DateTime.now().toUtc();
     return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
   }
-
-  CollectionReference get _dailyCollection => _firestore.collection('daily_scores');
 
   /// Submit a daily challenge score. Only overwrites if the new score is higher.
   Future<bool> submitDailyScore({
@@ -127,11 +116,12 @@ class LeaderboardService {
 
   /// Fetch today's top daily scores.
   Future<List<LeaderboardEntry>> getDailyTopScores({int limit = 50}) async {
-    final snapshot = await _dailyCollection
-        .where('date', isEqualTo: todayKey)
-        .orderBy('score', descending: true)
-        .limit(limit)
-        .get();
+    final snapshot =
+        await _dailyCollection
+            .where('date', isEqualTo: todayKey)
+            .orderBy('score', descending: true)
+            .limit(limit)
+            .get();
     return snapshot.docs.map((doc) {
       final data = doc.data()! as Map<String, dynamic>;
       return LeaderboardEntry(
@@ -139,7 +129,8 @@ class LeaderboardService {
         name: data['name'] as String? ?? 'Guest',
         score: data['score'] as int? ?? 0,
         cellsRevealed: data['cellsRevealed'] as int? ?? 0,
-        timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+        timestamp:
+            (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
         photoUrl: data['photoUrl'] as String?,
       );
     }).toList();
@@ -152,11 +143,12 @@ class LeaderboardService {
     if (!userDoc.exists) return null;
     final userData = userDoc.data()! as Map<String, dynamic>;
     final userScore = userData['score'] as int? ?? 0;
-    final higherCount = await _dailyCollection
-        .where('date', isEqualTo: todayKey)
-        .where('score', isGreaterThan: userScore)
-        .count()
-        .get();
+    final higherCount =
+        await _dailyCollection
+            .where('date', isEqualTo: todayKey)
+            .where('score', isGreaterThan: userScore)
+            .count()
+            .get();
     return (higherCount.count ?? 0) + 1;
   }
 
@@ -168,10 +160,56 @@ class LeaderboardService {
   }
 
   // ─────────────────────────────────────────────────────────────
+  //  User profile & inventory  (users/{uid})
+  // ─────────────────────────────────────────────────────────────
+
+  /// Syncs the player's inventory (hints/lives) to their users/{uid} doc.
+  Future<void> syncInventory(
+    String uid, {
+    required int hints,
+    required int lives,
+  }) async {
+    await _usersCollection.doc(uid).set(
+      {'hints': hints, 'lives': lives},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// Reads the player's inventory from users/{uid}.
+  /// Returns `{hints: 0, lives: 0}` if the doc doesn't exist.
+  Future<({int hints, int lives})> getUserInventory(String uid) async {
+    final doc = await _usersCollection.doc(uid).get();
+    if (!doc.exists) return (hints: 0, lives: 0);
+    final data = doc.data()! as Map<String, dynamic>;
+    return (
+      hints: data['hints'] as int? ?? 0,
+      lives: data['lives'] as int? ?? 0,
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────
+  //  Account deletion
+  // ─────────────────────────────────────────────────────────────
+
+  /// Deletes a user's leaderboard entry, all daily entries, and profile doc.
+  Future<void> deleteEntry(String uid) async {
+    final dailyDocs =
+        await _dailyCollection.where('uid', isEqualTo: uid).get();
+
+    final batch = _firestore.batch();
+    batch.delete(_collection.doc(uid));
+    batch.delete(_usersCollection.doc(uid));
+    for (final doc in dailyDocs.docs) {
+      batch.delete(doc.reference);
+    }
+    await batch.commit();
+  }
+
+  // ─────────────────────────────────────────────────────────────
   //  Shared submit helper
   // ─────────────────────────────────────────────────────────────
 
-  /// ponytail: single compare-and-write path for both leaderboards.
+  /// ponytail: transactional compare-and-write for both leaderboards.
   Future<bool> _submitTo({
     required CollectionReference collection,
     required String docId,
@@ -183,13 +221,6 @@ class LeaderboardService {
     Map<String, dynamic>? extraFields,
   }) async {
     final docRef = collection.doc(docId);
-    final doc = await docRef.get();
-
-    if (doc.exists) {
-      final existing = doc.data()! as Map<String, dynamic>;
-      final existingScore = existing['score'] as int? ?? 0;
-      if (score <= existingScore) return false;
-    }
 
     final entry = LeaderboardEntry(
       uid: uid,
@@ -200,7 +231,16 @@ class LeaderboardService {
       photoUrl: photoUrl,
     );
 
-    await docRef.set({...entry.toFirestore(), ...?extraFields});
-    return true;
+    var saved = false;
+    await _firestore.runTransaction((tx) async {
+      final snap = await tx.get(docRef);
+      if (snap.exists) {
+        final existing = snap.data()! as Map<String, dynamic>;
+        if (score <= (existing['score'] as int? ?? 0)) return;
+      }
+      tx.set(docRef, {...entry.toFirestore(), ...?extraFields});
+      saved = true;
+    });
+    return saved;
   }
 }

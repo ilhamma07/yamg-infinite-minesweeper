@@ -9,8 +9,6 @@ class LeaderboardEntry {
     required this.cellsRevealed,
     required this.timestamp,
     this.photoUrl,
-    this.hints = 0,
-    this.lives = 0,
   });
 
   /// Firebase Auth UID.
@@ -31,12 +29,6 @@ class LeaderboardEntry {
   /// Optional profile photo URL.
   final String? photoUrl;
 
-  /// Player's hint inventory count.
-  final int hints;
-
-  /// Player's extra lives inventory count.
-  final int lives;
-
   /// Creates a [LeaderboardEntry] from a Firestore document snapshot.
   factory LeaderboardEntry.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data()! as Map<String, dynamic>;
@@ -47,8 +39,6 @@ class LeaderboardEntry {
       cellsRevealed: data['cellsRevealed'] as int? ?? 0,
       timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
       photoUrl: data['photoUrl'] as String?,
-      hints: data['hints'] as int? ?? 0,
-      lives: data['lives'] as int? ?? 0,
     );
   }
 
@@ -59,7 +49,5 @@ class LeaderboardEntry {
     'cellsRevealed': cellsRevealed,
     'timestamp': FieldValue.serverTimestamp(),
     'photoUrl': photoUrl,
-    'hints': hints,
-    'lives': lives,
   };
 }

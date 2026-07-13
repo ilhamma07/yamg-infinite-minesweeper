@@ -101,9 +101,13 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
         final entry = await lbService.getUserEntry(result.account!.uid);
         if (entry != null) {
           await ref.read(highScoreProvider.notifier).restore(entry.score);
+        }
+        // Restore inventory from users/{uid} collection.
+        final inventory = await lbService.getUserInventory(result.account!.uid);
+        if (inventory.hints > 0 || inventory.lives > 0) {
           await ref.read(inventoryProvider.notifier).restore(
-            hints: entry.hints,
-            lives: entry.lives,
+            hints: inventory.hints,
+            lives: inventory.lives,
           );
         }
         // Restore daily challenge completion state from Firestore.
@@ -135,6 +139,11 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
       // Create a new guest after sign-out
       return signInAsGuest();
     }
+    // Sign-out failed — restore state so UI escapes loading.
+    final currentUser = authService.currentUser;
+    state = AsyncValue.data(
+      currentUser != null ? UserAccount.fromFirebaseUser(currentUser) : null,
+    );
     return result;
   }
 
@@ -145,7 +154,8 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
     final uid = authService.currentUser?.uid;
     state = const AsyncValue.loading();
 
-    // Delete online leaderboard entry + clear local data.
+    // Delete online data + local data first (requires a valid auth token,
+    // which is gone after the Auth account is deleted).
     if (uid != null) {
       try {
         await ref.read(leaderboardServiceProvider).deleteEntry(uid);
@@ -157,10 +167,15 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
 
     final result = await authService.deleteAccount();
     if (result.isSuccess) {
-      // Create a new guest after deletion
+      // Create a new guest after deletion.
       return signInAsGuest();
     }
-    return result;
+
+    // Auth deletion failed (e.g. requires-recent-login) but the data is
+    // already gone. Do NOT keep the user on the now-empty account — sign
+    // them out and drop to a fresh guest so state stays consistent.
+    await authService.signOut();
+    return signInAsGuest();
   }
 
   /// Resets local high score and inventory.
