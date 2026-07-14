@@ -42,7 +42,7 @@ class InfiniteMinesweeperApp extends ConsumerWidget {
     // when the accountProvider is first read (e.g., from AccountScreen).
 
     return MaterialApp(
-      title: 'Infinite Minesweeper',
+      title: 'YAMG: Infinite Minesweeper',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.themeData,
       home: const MainShell(),

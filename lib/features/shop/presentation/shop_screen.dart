@@ -4,14 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme.dart';
 import '../../game/application/inventory_provider.dart';
 import '../../settings/application/theme_provider.dart';
+import '../application/iap_provider.dart';
 
-/// Mock product definition for the shop.
+/// Product definition for the shop UI.
+///
+/// [storePrice] is populated from the store when available, otherwise falls
+/// back to the hardcoded [fallbackPrice].
 class _ShopProduct {
   const _ShopProduct({
     required this.id,
     required this.title,
     required this.description,
-    required this.price,
+    required this.fallbackPrice,
     required this.quantity,
     required this.type,
     this.isBestValue = false,
@@ -20,7 +24,7 @@ class _ShopProduct {
   final String id;
   final String title;
   final String description;
-  final String price;
+  final String fallbackPrice;
   final int quantity;
   final _ProductType type;
   final bool isBestValue;
@@ -34,7 +38,7 @@ const _products = <_ShopProduct>[
     id: 'lives_3',
     title: '3 LIVES',
     description: 'Survive 3 mine hits',
-    price: '\$0.99',
+    fallbackPrice: '\$0.99',
     quantity: 3,
     type: _ProductType.lives,
   ),
@@ -42,7 +46,7 @@ const _products = <_ShopProduct>[
     id: 'lives_10',
     title: '10 LIVES',
     description: 'Survive 10 mine hits',
-    price: '\$2.49',
+    fallbackPrice: '\$2.49',
     quantity: 10,
     type: _ProductType.lives,
     isBestValue: true,
@@ -51,7 +55,7 @@ const _products = <_ShopProduct>[
     id: 'lives_25',
     title: '25 LIVES',
     description: 'Survive 25 mine hits',
-    price: '\$4.99',
+    fallbackPrice: '\$4.99',
     quantity: 25,
     type: _ProductType.lives,
   ),
@@ -60,7 +64,7 @@ const _products = <_ShopProduct>[
     id: 'hints_5',
     title: '5 HINTS',
     description: 'Reveal 5 safe cells',
-    price: '\$0.99',
+    fallbackPrice: '\$0.99',
     quantity: 5,
     type: _ProductType.hints,
   ),
@@ -68,7 +72,7 @@ const _products = <_ShopProduct>[
     id: 'hints_15',
     title: '15 HINTS',
     description: 'Reveal 15 safe cells',
-    price: '\$2.49',
+    fallbackPrice: '\$2.49',
     quantity: 15,
     type: _ProductType.hints,
     isBestValue: true,
@@ -77,16 +81,13 @@ const _products = <_ShopProduct>[
     id: 'hints_40',
     title: '40 HINTS',
     description: 'Reveal 40 safe cells',
-    price: '\$4.99',
+    fallbackPrice: '\$4.99',
     quantity: 40,
     type: _ProductType.hints,
   ),
 ];
 
-/// In-app purchase shop screen (mock).
-///
-/// Displays purchasable lives and hints. Tapping "BUY" immediately adds
-/// items to the inventory — no real payment is processed.
+/// In-app purchase shop screen.
 class ShopScreen extends ConsumerWidget {
   const ShopScreen({super.key, this.showBackButton = false});
 
@@ -98,7 +99,64 @@ class ShopScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final inventory = ref.watch(inventoryProvider);
+    final iap = ref.watch(iapProvider);
     ref.watch(themeProvider);
+
+    // Show error snackbar when IAP reports an error.
+    ref.listen<IapState>(iapProvider, (prev, next) {
+      if (next.error != null && next.error != prev?.error) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                next.error!,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1,
+                ),
+              ),
+              backgroundColor: Colors.redAccent,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              duration: const Duration(seconds: 3),
+            ),
+          );
+      }
+    });
+
+    // Show success snackbar when a purchase completes (inventory changes
+    // while a purchase was in flight).
+    ref.listen<IapState>(iapProvider, (prev, next) {
+      // Transition from purchasing → not purchasing with no error = success.
+      if (prev?.isPurchasing == true && !next.isPurchasing && next.error == null) {
+        final productId = prev?.purchasingProductId;
+        final product = _products.where((p) => p.id == productId).firstOrNull;
+        if (product != null) {
+          ScaffoldMessenger.of(context)
+            ..clearSnackBars()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  '+${product.quantity} ${product.type == _ProductType.lives ? 'lives' : 'hints'} added!',
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
+                ),
+                backgroundColor: product.type == _ProductType.lives
+                    ? AppTheme.powerUpLife
+                    : AppTheme.powerUpHint,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+        }
+      }
+    });
 
     final liveProducts = _products.where((p) => p.type == _ProductType.lives).toList();
     final hintProducts = _products.where((p) => p.type == _ProductType.hints).toList();
@@ -168,99 +226,106 @@ class ShopScreen extends ConsumerWidget {
               child: _InventoryBanner(lives: inventory.lives, hints: inventory.hints),
             ),
 
-            // Lives section
-            SliverToBoxAdapter(
-              child: _SectionHeader(
-                icon: Icons.favorite,
-                label: 'EXTRA LIVES',
-                color: AppTheme.powerUpLife,
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => _ProductCard(
-                    product: liveProducts[index],
-                    onBuy: () => _mockPurchase(context, ref, liveProducts[index]),
+            // Loading / unavailable states
+            if (iap.isLoading)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator.adaptive()),
+                ),
+              )
+            else if (!iap.isAvailable)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Center(
+                    child: Text(
+                      'STORE UNAVAILABLE',
+                      style: TextStyle(
+                        color: AppTheme.hudText.withValues(alpha: 0.5),
+                        fontSize: 14,
+                        fontFamily: 'monospace',
+                        letterSpacing: 2,
+                      ),
+                    ),
                   ),
-                  childCount: liveProducts.length,
+                ),
+              )
+            else if (iap.products.isEmpty)
+              // ponytail: store reachable but no products returned — hide cards,
+              // show quiet placeholder instead of broken buy buttons.
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Center(
+                    child: Text(
+                      'PRODUCTS UNAVAILABLE',
+                      style: TextStyle(
+                        color: AppTheme.hudText.withValues(alpha: 0.5),
+                        fontSize: 14,
+                        fontFamily: 'monospace',
+                        letterSpacing: 2,
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            else ...[
+              // Lives section
+              SliverToBoxAdapter(
+                child: _SectionHeader(
+                  icon: Icons.favorite,
+                  label: 'EXTRA LIVES',
+                  color: AppTheme.powerUpLife,
                 ),
               ),
-            ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) => _ProductCard(
+                      product: liveProducts[index],
+                      storePrice: iap.products[liveProducts[index].id]?.price,
+                      isPurchasing: iap.purchasingProductId == liveProducts[index].id,
+                      isDisabled: iap.isPurchasing,
+                      onBuy: () => ref.read(iapProvider.notifier).buyProduct(liveProducts[index].id),
+                    ),
+                    childCount: liveProducts.length,
+                  ),
+                ),
+              ),
 
-            // Hints section
-            SliverToBoxAdapter(
-              child: _SectionHeader(
-                icon: Icons.lightbulb_outline,
-                label: 'HINTS',
-                color: AppTheme.powerUpHint,
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => _ProductCard(
-                    product: hintProducts[index],
-                    onBuy: () => _mockPurchase(context, ref, hintProducts[index]),
-                  ),
-                  childCount: hintProducts.length,
+              // Hints section
+              SliverToBoxAdapter(
+                child: _SectionHeader(
+                  icon: Icons.lightbulb_outline,
+                  label: 'HINTS',
+                  color: AppTheme.powerUpHint,
                 ),
               ),
-            ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) => _ProductCard(
+                      product: hintProducts[index],
+                      storePrice: iap.products[hintProducts[index].id]?.price,
+                      isPurchasing: iap.purchasingProductId == hintProducts[index].id,
+                      isDisabled: iap.isPurchasing,
+                      onBuy: () => ref.read(iapProvider.notifier).buyProduct(hintProducts[index].id),
+                    ),
+                    childCount: hintProducts.length,
+                  ),
+                ),
+              ),
 
-            // Footer note
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'MOCK PURCHASES — NO REAL PAYMENT',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppTheme.hudText.withValues(alpha: 0.3),
-                    fontSize: 10,
-                    fontFamily: 'monospace',
-                    letterSpacing: 2,
-                  ),
-                ),
-              ),
-            ),
+              // Bottom spacing
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            ],
           ],
         ),
       ),
     );
-  }
-
-  void _mockPurchase(BuildContext context, WidgetRef ref, _ShopProduct product) {
-    final notifier = ref.read(inventoryProvider.notifier);
-    switch (product.type) {
-      case _ProductType.lives:
-        notifier.addLives(product.quantity);
-      case _ProductType.hints:
-        notifier.addHints(product.quantity);
-    }
-
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            '+${product.quantity} ${product.type == _ProductType.lives ? 'lives' : 'hints'} added!',
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1,
-            ),
-          ),
-          backgroundColor: product.type == _ProductType.lives
-              ? AppTheme.powerUpLife
-              : AppTheme.powerUpHint,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          duration: const Duration(seconds: 2),
-        ),
-      );
   }
 }
 
@@ -390,10 +455,26 @@ class _SectionHeader extends StatelessWidget {
 
 /// Card for a single purchasable product.
 class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.product, required this.onBuy});
+  const _ProductCard({
+    required this.product,
+    required this.onBuy,
+    this.storePrice,
+    this.isPurchasing = false,
+    this.isDisabled = false,
+  });
 
   final _ShopProduct product;
   final VoidCallback onBuy;
+
+  /// Real price string from the store (e.g. "$0.99"). Null if the product
+  /// wasn't found in the store — falls back to [_ShopProduct.fallbackPrice].
+  final String? storePrice;
+
+  /// True when THIS product is being purchased (show spinner).
+  final bool isPurchasing;
+
+  /// True when ANY product is being purchased (disable taps on all cards).
+  final bool isDisabled;
 
   @override
   Widget build(BuildContext context) {
@@ -401,6 +482,7 @@ class _ProductCard extends StatelessWidget {
         ? AppTheme.powerUpLife
         : AppTheme.powerUpHint;
     final icon = product.type == _ProductType.lives ? Icons.favorite : Icons.lightbulb_outline;
+    final displayPrice = storePrice ?? product.fallbackPrice;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -417,96 +499,106 @@ class _ProductCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onBuy,
+          onTap: isDisabled ? null : onBuy,
           borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                // Icon cluster
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10),
+          child: Opacity(
+            opacity: isDisabled && !isPurchasing ? 0.5 : 1.0,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  // Icon cluster
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: iconColor.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Center(child: Icon(icon, color: iconColor, size: 22)),
                   ),
-                  child: Center(child: Icon(icon, color: iconColor, size: 22)),
-                ),
-                const SizedBox(width: 14),
+                  const SizedBox(width: 14),
 
-                // Title + description
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            product.title,
-                            style: TextStyle(
-                              color: AppTheme.hudText,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              fontFamily: 'monospace',
-                              letterSpacing: 1,
-                            ),
-                          ),
-                          if (product.isBestValue) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: AppTheme.hudAccent.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(4),
+                  // Title + description
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              product.title,
+                              style: TextStyle(
+                                color: AppTheme.hudText,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                fontFamily: 'monospace',
+                                letterSpacing: 1,
                               ),
-                              child: Text(
-                                'BEST',
-                                style: TextStyle(
-                                  color: AppTheme.hudAccent,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.bold,
-                                  fontFamily: 'monospace',
-                                  letterSpacing: 1,
+                            ),
+                            if (product.isBestValue) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.hudAccent.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  'BEST',
+                                  style: TextStyle(
+                                    color: AppTheme.hudAccent,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    fontFamily: 'monospace',
+                                    letterSpacing: 1,
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        product.description,
-                        style: TextStyle(
-                          color: AppTheme.hudText.withValues(alpha: 0.5),
-                          fontSize: 11,
-                          fontFamily: 'monospace',
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Price / buy button
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.hudAccent.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppTheme.hudAccent.withValues(alpha: 0.4), width: 1),
-                  ),
-                  child: Text(
-                    product.price,
-                    style: TextStyle(
-                      color: AppTheme.hudAccent,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'monospace',
-                      letterSpacing: 1,
+                        const SizedBox(height: 2),
+                        Text(
+                          product.description,
+                          style: TextStyle(
+                            color: AppTheme.hudText.withValues(alpha: 0.5),
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
+
+                  // Price / buy button (or spinner)
+                  if (isPurchasing)
+                    const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                    )
+                  else
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.hudAccent.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppTheme.hudAccent.withValues(alpha: 0.4), width: 1),
+                      ),
+                      child: Text(
+                        displayPrice,
+                        style: TextStyle(
+                          color: AppTheme.hudAccent,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'monospace',
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
