@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme.dart';
 import '../../../account/application/account_provider.dart';
 import '../../../leaderboard/application/leaderboard_provider.dart';
+import '../../../profile/application/stats_provider.dart';
 import '../../application/camera_provider.dart';
 import '../../application/game_provider.dart';
 import '../../application/high_score_provider.dart';
@@ -29,10 +30,21 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scoreSaved) {
         _scoreSaved = true;
+        final game = ref.read(gameProvider);
         final score = ref.read(scoreProvider).totalScore.toInt();
-        final cellsRevealed = ref.read(gameProvider).totalRevealed;
-        final isDaily = ref.read(gameProvider).isDaily;
+        final correctFlags = ref.read(scoreProvider).correctFlags;
+        final cellsRevealed = game.totalRevealed;
+        final isDaily = game.isDaily;
 
+        // Fold this run into lifetime profile stats.
+        ref
+            .read(statsProvider.notifier)
+            .recordGame(
+              score: score,
+              cellsRevealed: cellsRevealed,
+              flagsRight: correctFlags,
+              isDaily: isDaily,
+            );
         // Only update local high score for classic mode.
         if (!isDaily) {
           ref.read(highScoreProvider.notifier).submit(score).then((newBest) {
@@ -47,6 +59,10 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
         // Submit to Firestore leaderboard.
         final account = ref.read(accountProvider).value;
         if (account != null) {
+          // Sync lifetime summary stats to the cloud so they survive reinstall.
+          ref
+              .read(leaderboardServiceProvider)
+              .syncStats(account.uid, ref.read(statsProvider));
           if (isDaily) {
             ref
                 .read(dailyLeaderboardProvider.notifier)

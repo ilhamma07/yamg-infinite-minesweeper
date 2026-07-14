@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../profile/domain/profile_stats.dart';
 import '../domain/leaderboard_entry.dart';
 
 /// Firestore service for leaderboards and user profiles.
@@ -185,6 +188,24 @@ class LeaderboardService {
       hints: data['hints'] as int? ?? 0,
       lives: data['lives'] as int? ?? 0,
     );
+  }
+
+  /// Syncs the player's lifetime summary stats to their users/{uid} doc.
+  Future<void> syncStats(String uid, ProfileStats stats) async {
+    await _usersCollection.doc(uid).set(
+      {'stats': jsonDecode(stats.toJson())},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// Reads lifetime summary stats from users/{uid}, or `null` if absent.
+  Future<ProfileStats?> getUserStats(String uid) async {
+    final doc = await _usersCollection.doc(uid).get();
+    if (!doc.exists) return null;
+    final data = doc.data()! as Map<String, dynamic>;
+    final stats = data['stats'];
+    if (stats == null) return null;
+    return ProfileStats.fromJson(jsonEncode(stats));
   }
 
   // ─────────────────────────────────────────────────────────────

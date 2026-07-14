@@ -7,6 +7,7 @@ import '../../game/application/high_score_provider.dart';
 import '../../game/application/inventory_provider.dart';
 import '../../game/application/save_game_provider.dart';
 import '../../leaderboard/application/leaderboard_provider.dart';
+import '../../profile/application/stats_provider.dart';
 import '../domain/user_account.dart';
 import 'auth_service.dart';
 
@@ -114,6 +115,11 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
         if (await lbService.hasDailyEntry(result.account!.uid)) {
           await ref.read(dailyCompletedProvider.notifier).markCompleted();
         }
+        // Restore lifetime summary stats from users/{uid}.
+        final stats = await lbService.getUserStats(result.account!.uid);
+        if (stats != null) {
+          await ref.read(statsProvider.notifier).restore(stats);
+        }
       } catch (e) {
         debugPrint('Failed to restore leaderboard data: $e');
       }
@@ -195,6 +201,11 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
       await ref.read(dailyCompletedProvider.notifier).reset();
     } catch (e) {
       debugPrint('Failed to reset daily challenge: $e');
+    }
+    try {
+      await ref.read(statsProvider.notifier).reset();
+    } catch (e) {
+      debugPrint('Failed to reset profile stats: $e');
     }
   }
 }

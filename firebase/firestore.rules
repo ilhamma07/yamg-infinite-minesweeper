@@ -9,11 +9,10 @@ service cloud.firestore {
 
       allow create, update: if request.auth != null
         && request.auth.uid == uid
-        && request.resource.data.hints is int
-        && request.resource.data.lives is int
-        && request.resource.data.hints >= 0
-        && request.resource.data.lives >= 0
-        && request.resource.data.keys().hasOnly(['hints', 'lives']);
+        && request.resource.data.keys().hasOnly(['hints', 'lives', 'stats'])
+        && (!request.resource.data.keys().hasAny(['hints']) || (request.resource.data.hints is int && request.resource.data.hints >= 0))
+        && (!request.resource.data.keys().hasAny(['lives']) || (request.resource.data.lives is int && request.resource.data.lives >= 0))
+        && (!request.resource.data.keys().hasAny(['stats']) || request.resource.data.stats is map);
 
       allow delete: if request.auth != null && request.auth.uid == uid;
     }

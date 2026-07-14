@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme.dart';
 import '../../../features/settings/application/theme_provider.dart';
 import '../../../features/settings/presentation/settings_screen.dart';
+import '../../profile/presentation/profile_screen.dart';
 import '../application/account_provider.dart';
 import '../application/auth_service.dart';
 import '../domain/user_account.dart';
@@ -184,10 +185,29 @@ class _AccountView extends ConsumerWidget {
 
           const SizedBox(height: 24),
 
+          // Profile stats
+          _SectionLabel(text: 'PROFILE'),
+          const SizedBox(height: 12),
+          _NavTile(
+            icon: Icons.bar_chart_outlined,
+            title: 'STATS',
+            subtitle: 'View your gameplay records',
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+            },
+          ),
+
+          const SizedBox(height: 24),
+
           // Theme settings
           _SectionLabel(text: 'APPEARANCE'),
           const SizedBox(height: 12),
-          _ThemeNavTile(
+          _NavTile(
+            icon: Icons.palette_outlined,
+            title: 'THEME',
+            subtitle: 'Change game colors',
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const ThemeScreen()),
@@ -657,10 +677,18 @@ class _ActionButton extends StatelessWidget {
   }
 }
 
-/// Navigation tile for the theme picker screen.
-class _ThemeNavTile extends StatelessWidget {
-  const _ThemeNavTile({required this.onTap});
+/// Navigation tile for pushing sub-screens (theme, stats, ...).
+class _NavTile extends StatelessWidget {
+  const _NavTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
 
+  final IconData icon;
+  final String title;
+  final String subtitle;
   final VoidCallback onTap;
 
   @override
@@ -676,14 +704,14 @@ class _ThemeNavTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.palette_outlined, size: 22, color: AppTheme.hudAccent),
+            Icon(icon, size: 22, color: AppTheme.hudAccent),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'THEME',
+                    title,
                     style: TextStyle(
                       color: AppTheme.hudText,
                       fontSize: 13,
@@ -694,7 +722,7 @@ class _ThemeNavTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Change game colors',
+                    subtitle,
                     style: TextStyle(
                       color: AppTheme.hudText.withValues(alpha: 0.4),
                       fontSize: 11,
