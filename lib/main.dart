@@ -13,7 +13,6 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Load environment variables and initialize Firebase
-  await FirebaseEnv.init();
   await Firebase.initializeApp(options: FirebaseEnv.options);
 
   // Initialize Google Sign-In (required by google_sign_in v7+)

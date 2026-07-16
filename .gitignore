@@ -47,3 +47,4 @@ app.*.map.json
 # Environment secrets
 .env
 !.env.example
+*.env.g.dart
