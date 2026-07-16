@@ -30,6 +30,16 @@ class HomeScreen extends ConsumerWidget {
           children: [
             // Title
             Text(
+              'YAMG',
+              style: TextStyle(
+                color: AppTheme.hudText,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                fontFamily: 'monospace',
+                letterSpacing: 2,
+              ),
+            ),
+            Text(
               'INFINITE',
               style: TextStyle(
                 color: AppTheme.hudText,
@@ -93,6 +103,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   child: const Text(
                     'CONTINUE',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -115,6 +126,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   child: const Text(
                     'NEW GAME',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -141,6 +153,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   child: const Text(
                     'PLAY',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -168,6 +181,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   child: const Text(
                     'DAILY CHALLENGE',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
@@ -192,6 +206,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   child: const Text(
                     'CONTINUE DAILY',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
@@ -215,6 +230,7 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   child: const Text(
                     'DAILY CHALLENGE',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,

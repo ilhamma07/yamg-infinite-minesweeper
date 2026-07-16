@@ -53,17 +53,32 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
 
   /// Updates the current user's display name and syncs it to the leaderboard.
   Future<AuthResult> updateName(String name) async {
+    // Optimistic update: show the new name immediately.
+    final previous = state;
+    final current = state.value;
+    if (current != null) {
+      state = AsyncValue.data(UserAccount(
+        uid: current.uid,
+        isAnonymous: current.isAnonymous,
+        displayName: name,
+        email: current.email,
+        photoUrl: current.photoUrl,
+        linkedProviders: current.linkedProviders,
+      ));
+    }
+
     final authService = ref.read(authServiceProvider);
     final result = await authService.updateDisplayName(name);
     if (result.isSuccess && result.account != null) {
       state = AsyncValue.data(result.account);
 
-      // Sync updated name to the Firestore leaderboard entry.
-      try {
-        await ref.read(leaderboardServiceProvider).updateName(result.account!.uid, name);
-      } catch (e) {
+      // Sync updated name to the Firestore leaderboard entry (fire-and-forget).
+      ref.read(leaderboardServiceProvider).updateName(result.account!.uid, name).catchError((e) {
         debugPrint('Failed to sync leaderboard name: $e');
-      }
+      });
+    } else {
+      // Revert on failure.
+      state = previous;
     }
     return result;
   }

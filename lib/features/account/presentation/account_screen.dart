@@ -394,29 +394,34 @@ class _UserHeader extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           // Name with edit button
-          GestureDetector(
-            onTap: () => _showEditNameDialog(context, ref),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  account.name.toUpperCase(),
-                  style: TextStyle(
-                    color: AppTheme.hudText,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'monospace',
-                    letterSpacing: 3,
-                  ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Left spacer balances the edit icon so the name stays centered.
+              const SizedBox(width: 20),
+              Text(
+                account.name.toUpperCase(),
+                style: TextStyle(
+                  color: AppTheme.hudText,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'monospace',
+                  letterSpacing: 3,
                 ),
-                const SizedBox(width: 8),
-                Icon(
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                onPressed: () => _showEditNameDialog(context, ref),
+                icon: Icon(
                   Icons.edit_outlined,
                   size: 16,
                   color: AppTheme.hudText.withValues(alpha: 0.4),
                 ),
-              ],
-            ),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                splashRadius: 16,
+              ),
+            ],
           ),
           if (account.email != null) ...[
             const SizedBox(height: 4),
