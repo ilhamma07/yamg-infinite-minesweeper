@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- In-app purchases (Google Play Billing) -->
+    <uses-permission android:name="com.android.vending.BILLING" />
+    <!-- Network access for Firebase, Firestore, and Google Sign-In -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
         android:label="YAMG: Infinite Minesweeper"
         android:name="${applicationName}"
