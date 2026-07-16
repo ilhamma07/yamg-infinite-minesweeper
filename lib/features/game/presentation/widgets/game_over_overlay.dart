@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme.dart';
 import '../../../account/application/account_provider.dart';
+import '../../../ads/application/ad_gate_provider.dart';
+import '../../../ads/application/ad_provider.dart';
 import '../../../leaderboard/application/leaderboard_provider.dart';
 import '../../../profile/application/stats_provider.dart';
 import '../../application/camera_provider.dart';
@@ -26,67 +28,93 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
   @override
   void initState() {
     super.initState();
-    // Save high score and submit to leaderboard once when the overlay appears.
+    // Defer score submission when a revive is still on the table — reviving
+    // continues the same run, so submitting now would double-count stats.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scoreSaved) {
-        _scoreSaved = true;
-        final game = ref.read(gameProvider);
-        final score = ref.read(scoreProvider).totalScore.toInt();
-        final correctFlags = ref.read(scoreProvider).correctFlags;
-        final cellsRevealed = game.totalRevealed;
-        final isDaily = game.isDaily;
+      if (!_canOfferReviveNow()) _finalize();
+    });
+  }
 
-        // Fold this run into lifetime profile stats.
+  /// Whether a "watch ad to revive" offer can be shown right now.
+  bool _canOfferReviveNow() {
+    final game = ref.read(gameProvider);
+    if (game.isDaily || !game.canRevive) return false;
+    if (!ref.read(rewardedAdProvider)) return false;
+    return ref.read(adGateProvider.notifier).canUse(AdReward.revive);
+  }
+
+  /// Submit score, stats, and leaderboard exactly once. Called when the run
+  /// truly ends (no revive taken).
+  void _finalize() {
+    if (_scoreSaved) return;
+    _scoreSaved = true;
+    final game = ref.read(gameProvider);
+    final score = ref.read(scoreProvider).totalScore.toInt();
+    final correctFlags = ref.read(scoreProvider).correctFlags;
+    final cellsRevealed = game.totalRevealed;
+    final isDaily = game.isDaily;
+
+    // Fold this run into lifetime profile stats.
+    ref
+        .read(statsProvider.notifier)
+        .recordGame(
+          score: score,
+          cellsRevealed: cellsRevealed,
+          flagsRight: correctFlags,
+          isDaily: isDaily,
+        );
+    // Only update local high score for classic mode.
+    if (!isDaily) {
+      ref.read(highScoreProvider.notifier).submit(score).then((newBest) {
+        if (mounted) setState(() => _isNewBest = newBest);
+      });
+    } else {
+      // Mark today's daily as completed and clear the save.
+      ref.read(dailyCompletedProvider.notifier).markCompleted();
+      ref.read(dailySaveProvider.notifier).clear();
+    }
+
+    // Submit to Firestore leaderboard.
+    final account = ref.read(accountProvider).value;
+    if (account != null) {
+      // Sync lifetime summary stats to the cloud so they survive reinstall.
+      ref
+          .read(leaderboardServiceProvider)
+          .syncStats(account.uid, ref.read(statsProvider));
+      if (isDaily) {
         ref
-            .read(statsProvider.notifier)
-            .recordGame(
+            .read(dailyLeaderboardProvider.notifier)
+            .submitScore(
+              uid: account.uid,
+              name: account.name,
               score: score,
               cellsRevealed: cellsRevealed,
-              flagsRight: correctFlags,
-              isDaily: isDaily,
+              photoUrl: account.photoUrl,
             );
-        // Only update local high score for classic mode.
-        if (!isDaily) {
-          ref.read(highScoreProvider.notifier).submit(score).then((newBest) {
-            if (mounted) setState(() => _isNewBest = newBest);
-          });
-        } else {
-          // Mark today's daily as completed and clear the save.
-          ref.read(dailyCompletedProvider.notifier).markCompleted();
-          ref.read(dailySaveProvider.notifier).clear();
-        }
-
-        // Submit to Firestore leaderboard.
-        final account = ref.read(accountProvider).value;
-        if (account != null) {
-          // Sync lifetime summary stats to the cloud so they survive reinstall.
-          ref
-              .read(leaderboardServiceProvider)
-              .syncStats(account.uid, ref.read(statsProvider));
-          if (isDaily) {
-            ref
-                .read(dailyLeaderboardProvider.notifier)
-                .submitScore(
-                  uid: account.uid,
-                  name: account.name,
-                  score: score,
-                  cellsRevealed: cellsRevealed,
-                  photoUrl: account.photoUrl,
-                );
-          } else {
-            ref
-                .read(leaderboardProvider.notifier)
-                .submitScore(
-                  uid: account.uid,
-                  name: account.name,
-                  score: score,
-                  cellsRevealed: cellsRevealed,
-                  photoUrl: account.photoUrl,
-                );
-          }
-        }
+      } else {
+        ref
+            .read(leaderboardProvider.notifier)
+            .submitScore(
+              uid: account.uid,
+              name: account.name,
+              score: score,
+              cellsRevealed: cellsRevealed,
+              photoUrl: account.photoUrl,
+            );
       }
+    }
+  }
+
+  /// Watch a rewarded ad and, on reward, revive the current run.
+  Future<void> _watchAdToRevive() async {
+    final rewarded = await ref.read(rewardedAdProvider.notifier).showReward(() {
+      ref.read(gameProvider.notifier).reviveGame();
+      ref.read(adGateProvider.notifier).record(AdReward.revive);
     });
+    if (!rewarded && mounted) {
+      // Ad wasn't available/completed — nothing changes, overlay stays.
+      setState(() {});
+    }
   }
 
   @override
@@ -193,11 +221,30 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
               ),
             ],
             const SizedBox(height: 40),
+            // Rewarded revive: continue this run instead of ending it.
+            if (_canOfferReviveNow()) ...[
+              FilledButton.icon(
+                onPressed: _watchAdToRevive,
+                icon: const Icon(Icons.play_circle_outline, size: 20),
+                label: const Text(
+                  'WATCH AD TO REVIVE',
+                  style: TextStyle(letterSpacing: 2, fontFamily: 'monospace'),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.hudAccent,
+                  foregroundColor: AppTheme.background,
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 OutlinedButton.icon(
                   onPressed: () {
+                    _finalize();
                     Navigator.of(context).popUntil((route) => route.isFirst);
                   },
                   icon: const Icon(Icons.home_outlined, size: 20),
@@ -217,6 +264,7 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
                   const SizedBox(width: 16),
                   OutlinedButton.icon(
                     onPressed: () {
+                      _finalize();
                       ref.read(gameProvider.notifier).restart();
                       ref.read(cameraProvider.notifier).reset();
                     },

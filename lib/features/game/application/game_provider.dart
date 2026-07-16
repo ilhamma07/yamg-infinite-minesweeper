@@ -547,6 +547,13 @@ class GameNotifier extends Notifier<GameState> {
       }
     }
 
+    // Snapshot the board before the blast reveal so an ad-revive can
+    // restore it. Only classic runs that haven't already revived qualify.
+    final canOfferRevive = !state.isDaily && !state.hasRevivedThisRun;
+    final preReviveCells = canOfferRevive
+        ? Map<String, CellState>.from(state.revealedCells)
+        : null;
+
     final newCells = Map<String, CellState>.from(state.revealedCells);
 
     newCells[mineCell.cellKey] = mineCell.reveal();
@@ -568,10 +575,39 @@ class GameNotifier extends Notifier<GameState> {
       ref.read(scoreProvider.notifier).awardFlagBonus(correctFlags);
     }
 
-    state = state.copyWith(status: GameStatus.gameOver, revealedCells: newCells);
+    state = state.copyWith(
+      status: GameStatus.gameOver,
+      revealedCells: newCells,
+      preReviveCells: preReviveCells,
+      gameOverMineCell: canOfferRevive ? mineCell : null,
+    );
 
     // Clear any saved game — this run is over.
     ref.read(saveGameProvider.notifier).clear();
+  }
+
+  /// Revive the current run after a game over (rewarded ad). Restores the
+  /// board to its pre-blast state, flags the triggering mine, and resumes
+  /// play. Only allowed once per run and never in daily mode.
+  void reviveGame() {
+    if (!state.canRevive) return;
+    final mineCell = state.gameOverMineCell!;
+    final restored = Map<String, CellState>.from(state.preReviveCells!);
+    // Flag the mine that ended the run so the player can see it.
+    restored[mineCell.cellKey] = mineCell.copyWith(status: CellStatus.flagged);
+
+    // The flag bonus was awarded at game over for the overlay display;
+    // reverse it so it isn't double-counted when the run finally ends.
+    ref.read(scoreProvider.notifier).reverseFlagBonus();
+
+    state = state.copyWith(
+      status: GameStatus.playing,
+      revealedCells: restored,
+      hasRevivedThisRun: true,
+      clearRevive: true,
+    );
+    // ponytail: no re-save here — normal play only persists on pause
+    // (pause_menu_overlay), so a revived run follows the same rule.
   }
 
   /// Whether a cell has at least one adjacent revealed numbered tile.

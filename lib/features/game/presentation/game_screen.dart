@@ -40,6 +40,8 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
   double _lastScale = 1.0;
   bool _isPaused = false;
   bool _lifeSavedVisible = false;
+  bool _popupIsRevive = false;
+  bool _revivePopupShown = false;
   int _lastLifeSavedCount = 0;
 
   /// Timestamp when the last pan/scale gesture ended.
@@ -90,7 +92,15 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
     // Show popup when a life is consumed
     if (game.lifeSavedCount > _lastLifeSavedCount && game.isPlaying) {
       _lastLifeSavedCount = game.lifeSavedCount;
-      _showLifeSavedPopup();
+      _showLifeSavedPopup(isRevive: false);
+    }
+
+    // Show popup once when the run is revived via a rewarded ad.
+    if (game.hasRevivedThisRun && game.isPlaying && !_revivePopupShown) {
+      _revivePopupShown = true;
+      _showLifeSavedPopup(isRevive: true);
+    } else if (!game.hasRevivedThisRun) {
+      _revivePopupShown = false;
     }
 
     return PopScope(
@@ -226,10 +236,14 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.favorite, color: AppTheme.powerUpLife, size: 32),
+                        Icon(
+                          _popupIsRevive ? Icons.play_circle_outline : Icons.favorite,
+                          color: AppTheme.powerUpLife,
+                          size: 32,
+                        ),
                         const SizedBox(height: 8),
                         Text(
-                          'LIFE SAVED!',
+                          _popupIsRevive ? 'REVIVED!' : 'LIFE SAVED!',
                           style: TextStyle(
                             color: AppTheme.powerUpLife,
                             fontSize: 18,
@@ -240,7 +254,9 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'You hit a mine but survived',
+                          _popupIsRevive
+                              ? 'Back in the game, keep going'
+                              : 'You hit a mine but survived',
                           style: TextStyle(
                             color: AppTheme.hudText.withValues(alpha: 0.7),
                             fontSize: 12,
@@ -285,9 +301,12 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
     _lastScaleEndMs = DateTime.now().millisecondsSinceEpoch;
   }
 
-  void _showLifeSavedPopup() {
+  void _showLifeSavedPopup({required bool isRevive}) {
     if (_lifeSavedVisible) return;
-    setState(() => _lifeSavedVisible = true);
+    setState(() {
+      _lifeSavedVisible = true;
+      _popupIsRevive = isRevive;
+    });
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) setState(() => _lifeSavedVisible = false);
     });

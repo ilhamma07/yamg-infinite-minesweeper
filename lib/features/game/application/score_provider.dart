@@ -99,6 +99,14 @@ class ScoreNotifier extends Notifier<ScoreState> {
     state = state.copyWith(totalScore: state.totalScore + bonus, correctFlags: correctFlagCount);
   }
 
+  /// Undo a previously awarded flag bonus (used when reviving after a
+  /// game over so the bonus isn't double-counted when the run ends).
+  void reverseFlagBonus() {
+    if (state.correctFlags <= 0) return;
+    final bonus = state.correctFlags * kFlagBonusPoints;
+    state = state.copyWith(totalScore: state.totalScore - bonus, correctFlags: 0);
+  }
+
   /// Reset score state for a new game.
   void reset() {
     state = const ScoreState();

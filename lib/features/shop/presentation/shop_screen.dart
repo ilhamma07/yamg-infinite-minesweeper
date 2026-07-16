@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme.dart';
+import '../../ads/application/ad_gate_provider.dart';
+import '../../ads/application/ad_provider.dart';
 import '../../game/application/inventory_provider.dart';
 import '../../settings/application/theme_provider.dart';
 import '../application/iap_provider.dart';
@@ -100,6 +102,8 @@ class ShopScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final inventory = ref.watch(inventoryProvider);
     final iap = ref.watch(iapProvider);
+    final adReady = ref.watch(rewardedAdProvider);
+    ref.watch(adGateProvider); // rebuild when daily quota changes
     ref.watch(themeProvider);
 
     // Show error snackbar when IAP reports an error.
@@ -226,6 +230,40 @@ class ShopScreen extends ConsumerWidget {
               child: _InventoryBanner(lives: inventory.lives, hints: inventory.hints),
             ),
 
+            // Free rewards via rewarded ads.
+            SliverToBoxAdapter(
+              child: _SectionHeader(
+                icon: Icons.play_circle_outline,
+                label: 'FREE REWARDS',
+                color: AppTheme.hudAccent,
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  _FreeRewardCard(
+                    icon: Icons.favorite,
+                    color: AppTheme.powerUpLife,
+                    title: '+1 LIFE',
+                    remaining: ref.read(adGateProvider.notifier).remaining(AdReward.shopLife),
+                    enabled: adReady &&
+                        ref.read(adGateProvider.notifier).canUse(AdReward.shopLife),
+                    onWatch: () => _watchForReward(ref, AdReward.shopLife),
+                  ),
+                  _FreeRewardCard(
+                    icon: Icons.lightbulb_outline,
+                    color: AppTheme.powerUpHint,
+                    title: '+1 HINT',
+                    remaining: ref.read(adGateProvider.notifier).remaining(AdReward.shopHint),
+                    enabled: adReady &&
+                        ref.read(adGateProvider.notifier).canUse(AdReward.shopHint),
+                    onWatch: () => _watchForReward(ref, AdReward.shopHint),
+                  ),
+                ]),
+              ),
+            ),
+
             // Loading / unavailable states
             if (iap.isLoading)
               const SliverToBoxAdapter(
@@ -327,11 +365,115 @@ class ShopScreen extends ConsumerWidget {
       ),
     );
   }
+
+  /// Show a rewarded ad and grant one life/hint on completion.
+  Future<void> _watchForReward(WidgetRef ref, AdReward reward) async {
+    final isLife = reward == AdReward.shopLife;
+    await ref.read(rewardedAdProvider.notifier).showReward(() {
+      if (isLife) {
+        ref.read(inventoryProvider.notifier).addLives(1);
+      } else {
+        ref.read(inventoryProvider.notifier).addHints(1);
+      }
+      ref.read(adGateProvider.notifier).record(reward);
+    });
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────
 // Private widgets
 // ─────────────────────────────────────────────────────────────────────
+
+/// A card offering a free life/hint in exchange for watching a rewarded ad.
+/// Disabled (dimmed) when no ad is ready or the daily quota is used up.
+class _FreeRewardCard extends StatelessWidget {
+  const _FreeRewardCard({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.remaining,
+    required this.enabled,
+    required this.onWatch,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final int remaining;
+  final bool enabled;
+  final VoidCallback onWatch;
+
+  @override
+  Widget build(BuildContext context) {
+    final quotaUsedUp = remaining <= 0;
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.4,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: AppTheme.hudBackground,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.4), width: 1),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 24),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: AppTheme.hudText,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    quotaUsedUp
+                        ? 'No more today'
+                        : 'Watch an ad · $remaining left today',
+                    style: TextStyle(
+                      color: AppTheme.hudText.withValues(alpha: 0.5),
+                      fontSize: 11,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            FilledButton.icon(
+              onPressed: enabled ? onWatch : null,
+              icon: const Icon(Icons.play_arrow, size: 18),
+              label: const Text(
+                'WATCH',
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1,
+                ),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: color,
+                foregroundColor: AppTheme.background,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Shows the player's current lives and hints count.
 class _InventoryBanner extends StatelessWidget {

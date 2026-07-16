@@ -21,6 +21,9 @@ class GameState {
     this.doubleScoreLeft = 0,
     this.collectedPowerUps = const {},
     this.lifeSavedCount = 0,
+    this.hasRevivedThisRun = false,
+    this.preReviveCells,
+    this.gameOverMineCell,
   });
 
   /// Seed for deterministic procedural generation.
@@ -55,6 +58,22 @@ class GameState {
   /// Not serialized — used only to trigger UI notifications.
   final int lifeSavedCount;
 
+  /// Whether this run has already been revived via a rewarded ad.
+  /// Only one ad-revive is allowed per run. Not serialized.
+  final bool hasRevivedThisRun;
+
+  /// Snapshot of revealed cells taken right before game over, so an
+  /// ad-revive can restore the board to its pre-blast state. Not serialized.
+  final Map<String, CellState>? preReviveCells;
+
+  /// The mine cell that triggered game over, flagged on revive so the
+  /// player can see it. Not serialized.
+  final CellState? gameOverMineCell;
+
+  /// Whether an ad-revive is still possible for the current game over.
+  bool get canRevive =>
+      isGameOver && !isDaily && !hasRevivedThisRun && preReviveCells != null;
+
   bool get isPlaying => status == GameStatus.playing;
   bool get isGameOver => status == GameStatus.gameOver;
 
@@ -78,6 +97,10 @@ class GameState {
     int? doubleScoreLeft,
     Set<String>? collectedPowerUps,
     int? lifeSavedCount,
+    bool? hasRevivedThisRun,
+    Map<String, CellState>? preReviveCells,
+    CellState? gameOverMineCell,
+    bool clearRevive = false,
   }) => GameState(
     seed: seed ?? this.seed,
     mode: mode ?? this.mode,
@@ -89,6 +112,9 @@ class GameState {
     doubleScoreLeft: doubleScoreLeft ?? this.doubleScoreLeft,
     collectedPowerUps: collectedPowerUps ?? this.collectedPowerUps,
     lifeSavedCount: lifeSavedCount ?? this.lifeSavedCount,
+    hasRevivedThisRun: hasRevivedThisRun ?? this.hasRevivedThisRun,
+    preReviveCells: clearRevive ? null : (preReviveCells ?? this.preReviveCells),
+    gameOverMineCell: clearRevive ? null : (gameOverMineCell ?? this.gameOverMineCell),
   );
 
   String toJson() {
