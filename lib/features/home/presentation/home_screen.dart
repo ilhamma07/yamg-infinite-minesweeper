@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme.dart';
+import '../../daily/application/daily_history_provider.dart';
+import '../../daily/presentation/daily_screen.dart';
 import '../../game/application/camera_provider.dart';
 import '../../game/application/game_provider.dart';
 import '../../game/application/high_score_provider.dart';
@@ -20,6 +22,7 @@ class HomeScreen extends ConsumerWidget {
     final hasSavedGame = ref.watch(saveGameProvider);
     final hasDailySave = ref.watch(dailySaveProvider);
     final dailyCompleted = ref.watch(dailyCompletedProvider);
+    final dailyStreak = ref.watch(dailyHistoryProvider).streak;
     ref.watch(themeProvider);
 
     return Scaffold(
@@ -168,12 +171,11 @@ class HomeScreen extends ConsumerWidget {
 
             // Daily challenge button
             if (dailyCompleted)
-              // Already completed today
               SizedBox(
                 width: 220,
                 height: 48,
                 child: OutlinedButton(
-                  onPressed: null,
+                  onPressed: () => _openDailyScreen(context),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.hudText.withValues(alpha: 0.3),
                     side: BorderSide(color: AppTheme.hudText.withValues(alpha: 0.15), width: 1.5),
@@ -192,12 +194,11 @@ class HomeScreen extends ConsumerWidget {
                 ),
               )
             else if (hasDailySave)
-              // Continue today's daily
               SizedBox(
                 width: 220,
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: () => _continueDaily(context, ref),
+                  onPressed: () => _openDailyScreen(context),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppTheme.hudScore,
                     foregroundColor: AppTheme.background,
@@ -217,12 +218,11 @@ class HomeScreen extends ConsumerWidget {
                 ),
               )
             else
-              // Start new daily
               SizedBox(
                 width: 220,
                 height: 48,
                 child: OutlinedButton(
-                  onPressed: () => _startDailyChallenge(context, ref),
+                  onPressed: () => _openDailyScreen(context),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppTheme.hudScore,
                     side: BorderSide(color: AppTheme.hudScore.withValues(alpha: 0.5), width: 1.5),
@@ -240,6 +240,19 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+            if (dailyStreak > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '🔥 $dailyStreak-day streak',
+                  style: TextStyle(
+                    color: AppTheme.hudAccent.withValues(alpha: 0.7),
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                    letterSpacing: 2,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -253,28 +266,8 @@ class HomeScreen extends ConsumerWidget {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
   }
 
-  void _startDailyChallenge(BuildContext context, WidgetRef ref) {
-    ref.read(gameProvider.notifier).startDaily();
-    ref.read(cameraProvider.notifier).reset();
-
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
-  }
-
-  Future<void> _continueDaily(BuildContext context, WidgetRef ref) async {
-    final saved = await ref.read(dailySaveProvider.notifier).load();
-    if (!context.mounted) return;
-
-    if (saved == null) {
-      // Save expired or corrupted — start fresh
-      _startDailyChallenge(context, ref);
-      return;
-    }
-
-    ref.read(gameProvider.notifier).loadState(saved.game);
-    ref.read(scoreProvider.notifier).loadState(saved.score);
-    ref.read(cameraProvider.notifier).loadState(saved.camera);
-
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
+  void _openDailyScreen(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DailyScreen()));
   }
 
   Future<void> _continueGame(BuildContext context, WidgetRef ref) async {

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../daily/domain/daily_history.dart';
 import '../../profile/domain/profile_stats.dart';
 import '../domain/leaderboard_entry.dart';
 
@@ -206,6 +207,26 @@ class LeaderboardService {
     final stats = data['stats'];
     if (stats == null) return null;
     return ProfileStats.fromJson(jsonEncode(stats));
+  }
+
+  /// Syncs the player's daily challenge history to their users/{uid} doc.
+  Future<void> syncDailyHistory(String uid, DailyHistory history) async {
+    await _usersCollection.doc(uid).set(
+      {'dailyHistory': history.entries},
+      SetOptions(merge: true),
+    );
+  }
+
+  /// Reads daily challenge history from users/{uid}, or `null` if absent.
+  Future<DailyHistory?> getDailyHistory(String uid) async {
+    final doc = await _usersCollection.doc(uid).get();
+    if (!doc.exists) return null;
+    final data = doc.data()! as Map<String, dynamic>;
+    final map = data['dailyHistory'] as Map<String, dynamic>?;
+    if (map == null) return null;
+    return DailyHistory(
+      map.map((k, v) => MapEntry(k, (v as num).toInt())),
+    );
   }
 
   // ─────────────────────────────────────────────────────────────

@@ -5,6 +5,7 @@ import '../domain/cell_state.dart';
 import '../domain/game_state.dart';
 import '../domain/power_up.dart';
 import '../domain/world_generator.dart';
+import '../../daily/application/daily_history_provider.dart';
 import 'inventory_provider.dart';
 import 'save_game_provider.dart';
 import 'score_provider.dart';
@@ -265,6 +266,7 @@ class GameNotifier extends Notifier<GameState> {
     state = GameState(seed: dailySeed, mode: GameMode.daily);
     ref.read(scoreProvider.notifier).reset();
     ref.read(saveGameProvider.notifier).clear();
+    ref.read(dailyHistoryProvider.notifier).recordPlay();
   }
 
   /// Load a previously saved game state.

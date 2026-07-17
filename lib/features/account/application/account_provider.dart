@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../daily/application/daily_history_provider.dart';
 import '../../game/application/high_score_provider.dart';
 import '../../game/application/inventory_provider.dart';
 import '../../game/application/save_game_provider.dart';
@@ -135,6 +136,11 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
         if (stats != null) {
           await ref.read(statsProvider.notifier).restore(stats);
         }
+        // Restore daily challenge history.
+        final dh = await lbService.getDailyHistory(result.account!.uid);
+        if (dh != null) {
+          await ref.read(dailyHistoryProvider.notifier).restore(dh);
+        }
       } catch (e) {
         debugPrint('Failed to restore leaderboard data: $e');
       }
@@ -221,6 +227,11 @@ class AccountNotifier extends Notifier<AsyncValue<UserAccount?>> {
       await ref.read(statsProvider.notifier).reset();
     } catch (e) {
       debugPrint('Failed to reset profile stats: $e');
+    }
+    try {
+      await ref.read(dailyHistoryProvider.notifier).reset();
+    } catch (e) {
+      debugPrint('Failed to reset daily history: $e');
     }
   }
 }

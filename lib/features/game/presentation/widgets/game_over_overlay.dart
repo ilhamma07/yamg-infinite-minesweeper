@@ -5,6 +5,7 @@ import '../../../../core/theme.dart';
 import '../../../account/application/account_provider.dart';
 import '../../../ads/application/ad_gate_provider.dart';
 import '../../../ads/application/ad_provider.dart';
+import '../../../daily/application/daily_history_provider.dart';
 import '../../../leaderboard/application/leaderboard_provider.dart';
 import '../../../profile/application/stats_provider.dart';
 import '../../application/camera_provider.dart';
@@ -72,6 +73,7 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
       // Mark today's daily as completed and clear the save.
       ref.read(dailyCompletedProvider.notifier).markCompleted();
       ref.read(dailySaveProvider.notifier).clear();
+      ref.read(dailyHistoryProvider.notifier).recordComplete(score);
     }
 
     // Submit to Firestore leaderboard.
