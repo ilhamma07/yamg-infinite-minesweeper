@@ -1,4 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'dart:ui';
+
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +17,13 @@ void main() async {
 
   // Load environment variables and initialize Firebase
   await Firebase.initializeApp(options: FirebaseEnv.options);
+
+  // Crashlytics — catch all unhandled Flutter errors
+  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+    return true;
+  };
 
   // Initialize Google Sign-In (required by google_sign_in v7+)
   await GoogleSignIn.instance.initialize(serverClientId: FirebaseEnv.serverClientId);
