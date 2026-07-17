@@ -5,9 +5,9 @@ import '../../core/theme.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/leaderboard/application/leaderboard_provider.dart';
 import '../../features/leaderboard/presentation/leaderboard_screen.dart';
+import '../../features/account/presentation/account_screen.dart';
 import '../../features/settings/application/theme_provider.dart';
 import '../../features/shop/presentation/shop_screen.dart';
-import 'menu_screen.dart';
 
 /// Root shell with a bottom navigation bar.
 ///
@@ -26,7 +26,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     LeaderboardScreen(),
     HomeScreen(),
     ShopScreen(),
-    SettingsMenuScreen(),
+    AccountScreen(),
   ];
 
   @override
@@ -85,9 +85,9 @@ class _MainShellState extends ConsumerState<MainShell> {
               label: 'SHOP',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.settings_outlined),
-              activeIcon: Icon(Icons.settings),
-              label: 'SETTINGS',
+              icon: Icon(Icons.person_outline),
+              activeIcon: Icon(Icons.person),
+              label: 'ACCOUNT',
             ),
           ],
         ),

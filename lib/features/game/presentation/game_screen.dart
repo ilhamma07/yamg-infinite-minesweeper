@@ -8,6 +8,8 @@ import '../../../core/theme.dart';
 import '../../settings/application/theme_provider.dart';
 import '../application/camera_provider.dart';
 import '../application/game_provider.dart';
+import '../application/save_game_provider.dart';
+import '../application/score_provider.dart';
 import '../domain/camera_state.dart';
 import '../domain/cell_state.dart';
 import '../domain/game_state.dart';
@@ -79,6 +81,24 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
       if (game.isPlaying && !_isPaused) {
         setState(() => _isPaused = true);
       }
+      // Persist progress so a swipe-kill / OS eviction doesn't lose the run.
+      // Pausing alone doesn't save — only the pause menu's "go home" did.
+      if (state == AppLifecycleState.paused) {
+        _persistProgress();
+      }
+    }
+  }
+
+  /// Save the in-progress run to the same store the pause menu uses.
+  void _persistProgress() {
+    final game = ref.read(gameProvider);
+    if (!(game.isPlaying && game.hasStarted)) return;
+    final score = ref.read(scoreProvider);
+    final camera = ref.read(cameraProvider);
+    if (game.isDaily) {
+      ref.read(dailySaveProvider.notifier).save(game: game, score: score, camera: camera);
+    } else {
+      ref.read(saveGameProvider.notifier).save(game: game, score: score, camera: camera);
     }
   }
 

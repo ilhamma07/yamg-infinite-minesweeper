@@ -2,7 +2,111 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme.dart';
+import '../../../shared/widgets/settings_tiles.dart';
+import '../application/feedback_provider.dart';
 import '../application/theme_provider.dart';
+
+/// Main settings screen: appearance, feedback toggles, and an account link.
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(themeProvider);
+
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (Navigator.of(context).canPop())
+                    GestureDetector(
+                      onTap: () => Navigator.of(context).pop(),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.hudText.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppTheme.hudText.withValues(alpha: 0.1),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.arrow_back,
+                          size: 20,
+                          color: AppTheme.hudText.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                  Text(
+                    'SETTINGS',
+                    style: TextStyle(
+                      color: AppTheme.hudAccent,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 4,
+                    ),
+                  ),
+                  const Spacer(),
+                  const SizedBox(width: 36),
+                ],
+              ),
+              const SizedBox(height: 32),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SectionLabel(text: 'APPEARANCE'),
+                      const SizedBox(height: 12),
+                      NavTile(
+                        icon: Icons.palette_outlined,
+                        title: 'THEME',
+                        subtitle: 'Change game colors',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const ThemeScreen()),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      SectionLabel(text: 'FEEDBACK'),
+                      const SizedBox(height: 12),
+                      SwitchTile(
+                        icon: Icons.volume_up_outlined,
+                        title: 'SOUND',
+                        subtitle: 'Play sound effects',
+                        value: ref.watch(soundEnabledProvider),
+                        onChanged: (v) =>
+                            ref.read(soundEnabledProvider.notifier).set(v),
+                      ),
+                      const SizedBox(height: 10),
+                      SwitchTile(
+                        icon: Icons.vibration,
+                        title: 'HAPTICS',
+                        subtitle: 'Vibrate on actions',
+                        value: ref.watch(hapticsEnabledProvider),
+                        onChanged: (v) =>
+                            ref.read(hapticsEnabledProvider.notifier).set(v),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Full-screen theme picker, navigated to from the Settings screen.
 class ThemeScreen extends ConsumerWidget {

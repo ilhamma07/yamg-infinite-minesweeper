@@ -6,6 +6,7 @@ import '../domain/game_state.dart';
 import '../domain/power_up.dart';
 import '../domain/world_generator.dart';
 import '../../daily/application/daily_history_provider.dart';
+import '../../settings/application/feedback_provider.dart';
 import 'inventory_provider.dart';
 import 'save_game_provider.dart';
 import 'score_provider.dart';
@@ -74,6 +75,9 @@ class GameNotifier extends Notifier<GameState> {
     if (addedLives > 0) {
       ref.read(inventoryProvider.notifier).addLives(addedLives);
     }
+    if (newCollected.length > collected.length) {
+      ref.read(feedbackProvider).fire(FeedbackEvent.powerUp);
+    }
     return (doubleLeft: doubleLeft, collected: newCollected);
   }
 
@@ -103,6 +107,7 @@ class GameNotifier extends Notifier<GameState> {
       case PowerUpType.doubleScore:
         doubleLeft += kDoubleScoreDuration;
     }
+    ref.read(feedbackProvider).fire(FeedbackEvent.powerUp);
     return (doubleLeft: doubleLeft, collected: newCollected);
   }
 
@@ -201,6 +206,7 @@ class GameNotifier extends Notifier<GameState> {
     );
 
     _applyRevealScoring(revealed);
+    ref.read(feedbackProvider).fire(FeedbackEvent.reveal);
   }
 
   /// Toggle flag on a hidden cell.
@@ -221,6 +227,7 @@ class GameNotifier extends Notifier<GameState> {
       final newCells = Map<String, CellState>.from(state.revealedCells);
       newCells.remove(key);
       state = state.copyWith(revealedCells: newCells);
+      ref.read(feedbackProvider).fire(FeedbackEvent.flag);
       return;
     }
 
@@ -246,6 +253,7 @@ class GameNotifier extends Notifier<GameState> {
       doubleScoreLeft: doubleLeft,
       collectedPowerUps: collected,
     );
+    ref.read(feedbackProvider).fire(FeedbackEvent.flag);
   }
 
   /// Restart the game with a new seed.
@@ -369,6 +377,7 @@ class GameNotifier extends Notifier<GameState> {
       doubleScoreLeft: pu.doubleLeft,
       collectedPowerUps: pu.collected,
     );
+    ref.read(feedbackProvider).fire(FeedbackEvent.lifeSaved);
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -493,6 +502,7 @@ class GameNotifier extends Notifier<GameState> {
       );
 
       _applyRevealScoring(revealed);
+      ref.read(feedbackProvider).fire(FeedbackEvent.reveal);
     }
   }
 
@@ -511,6 +521,8 @@ class GameNotifier extends Notifier<GameState> {
     final queue = <(int, int)>[(startX, startY)];
 
     while (queue.isNotEmpty) {
+      // ponytail: hard cap bounds one-tap frame cost + save-blob growth.
+      if (revealed.length >= kMaxFloodFillCells) break;
       final (x, y) = queue.removeLast();
       final key = CellState.key(x, y);
 
@@ -586,6 +598,8 @@ class GameNotifier extends Notifier<GameState> {
 
     // Clear any saved game — this run is over.
     ref.read(saveGameProvider.notifier).clear();
+
+    ref.read(feedbackProvider).fire(FeedbackEvent.gameOver);
   }
 
   /// Revive the current run after a game over (rewarded ad). Restores the

@@ -70,6 +70,10 @@ const int kDoubleScoreDuration = 10;
 /// appear in the initial flood-fill area.
 const int kPowerUpMinDistance = 5;
 
+/// Maximum cells a single flood-fill reveal may uncover. Bounds the frame
+/// cost of one tap and the per-reveal save-blob growth on large open regions.
+const int kMaxFloodFillCells = 2000;
+
 /// Directions for 8-neighbor adjacency.
 const List<(int, int)> kNeighborOffsets = [
   (-1, -1), (0, -1), (1, -1),

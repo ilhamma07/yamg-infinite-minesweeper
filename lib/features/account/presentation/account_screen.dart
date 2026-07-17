@@ -5,8 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme.dart';
 import '../../../features/settings/application/theme_provider.dart';
-import '../../../features/settings/presentation/settings_screen.dart';
+import '../../../shared/widgets/settings_tiles.dart';
 import '../../profile/presentation/profile_screen.dart';
+import '../../settings/presentation/settings_screen.dart';
 import '../application/account_provider.dart';
 import '../application/auth_service.dart';
 import '../domain/user_account.dart';
@@ -30,19 +31,43 @@ class AccountScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 24),
-              // Header
-              Center(
-                child: Text(
-                  'ACCOUNT',
-                  style: TextStyle(
-                    color: AppTheme.hudAccent,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'monospace',
-                    letterSpacing: 4,
+              const SizedBox(height: 12),
+              // Header with back button (pushed route)
+              Row(
+                children: [
+                  if (Navigator.of(context).canPop())
+                    GestureDetector(
+                      onTap: () => Navigator.of(context).pop(),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.hudText.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppTheme.hudText.withValues(alpha: 0.1),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.arrow_back,
+                          size: 20,
+                          color: AppTheme.hudText.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                  Text(
+                    'ACCOUNT',
+                    style: TextStyle(
+                      color: AppTheme.hudAccent,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 4,
+                    ),
                   ),
-                ),
+                  const Spacer(),
+                  const SizedBox(width: 36),
+                ],
               ),
               const SizedBox(height: 32),
               const Expanded(child: AccountBody()),
@@ -128,7 +153,7 @@ class _AccountView extends ConsumerWidget {
           const SizedBox(height: 32),
 
           // Status section
-          _SectionLabel(text: 'STATUS'),
+          SectionLabel(text: 'STATUS'),
           const SizedBox(height: 12),
           _InfoTile(
             icon: account.isAnonymous ? Icons.person_outline : Icons.verified_user_outlined,
@@ -141,7 +166,7 @@ class _AccountView extends ConsumerWidget {
 
           // Link accounts section (shown for guest users)
           if (account.isAnonymous) ...[
-            _SectionLabel(text: 'LINK ACCOUNT'),
+            SectionLabel(text: 'LINK ACCOUNT'),
             const SizedBox(height: 8),
             Text(
               'Link your guest account to save progress across devices',
@@ -162,7 +187,7 @@ class _AccountView extends ConsumerWidget {
 
           // Connected accounts (shown for linked users)
           if (!account.isAnonymous) ...[
-            _SectionLabel(text: 'CONNECTED'),
+            SectionLabel(text: 'CONNECTED'),
             const SizedBox(height: 12),
             if (account.isGoogleLinked)
               _InfoTile(
@@ -186,9 +211,9 @@ class _AccountView extends ConsumerWidget {
           const SizedBox(height: 24),
 
           // Profile stats
-          _SectionLabel(text: 'PROFILE'),
+          SectionLabel(text: 'PROFILE'),
           const SizedBox(height: 12),
-          _NavTile(
+          NavTile(
             icon: Icons.bar_chart_outlined,
             title: 'STATS',
             subtitle: 'View your gameplay records',
@@ -201,23 +226,23 @@ class _AccountView extends ConsumerWidget {
 
           const SizedBox(height: 24),
 
-          // Theme settings
-          _SectionLabel(text: 'APPEARANCE'),
+          // Settings
+          SectionLabel(text: 'PREFERENCES'),
           const SizedBox(height: 12),
-          _NavTile(
-            icon: Icons.palette_outlined,
-            title: 'THEME',
-            subtitle: 'Change game colors',
+          NavTile(
+            icon: Icons.settings_outlined,
+            title: 'SETTINGS',
+            subtitle: 'Theme, sound & haptics',
             onTap: () {
               Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ThemeScreen()),
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
               );
             },
           ),
 
           const SizedBox(height: 32),
           if (!account.isAnonymous) ...[
-            _SectionLabel(text: 'ACTIONS'),
+            SectionLabel(text: 'ACTIONS'),
             const SizedBox(height: 12),
             _ActionButton(
               label: 'SIGN OUT',
@@ -544,26 +569,6 @@ class _UserHeader extends ConsumerWidget {
 }
 
 /// Section label matching the settings screen style.
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        color: AppTheme.hudText.withValues(alpha: 0.5),
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-        fontFamily: 'monospace',
-        letterSpacing: 3,
-      ),
-    );
-  }
-}
-
 /// Information tile displaying an icon, label, and optional subtitle.
 class _InfoTile extends StatelessWidget {
   const _InfoTile({
@@ -674,73 +679,6 @@ class _ActionButton extends StatelessWidget {
                 fontFamily: 'monospace',
                 letterSpacing: 2,
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Navigation tile for pushing sub-screens (theme, stats, ...).
-class _NavTile extends StatelessWidget {
-  const _NavTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: BoxDecoration(
-          color: AppTheme.hudAccent.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppTheme.hudText.withValues(alpha: 0.1)),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 22, color: AppTheme.hudAccent),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: AppTheme.hudText,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'monospace',
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: AppTheme.hudText.withValues(alpha: 0.4),
-                      fontSize: 11,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right,
-              size: 20,
-              color: AppTheme.hudText.withValues(alpha: 0.3),
             ),
           ],
         ),
