@@ -11,6 +11,30 @@ enum FeedbackEvent { reveal, flag, powerUp, lifeSaved, explosion, gameOver }
 
 const _soundKey = 'sfx_enabled';
 const _hapticsKey = 'haptics_enabled';
+const _revealOnTapKey = 'reveal_on_tap';
+
+/// Whether a single tap reveals a cell (long-press flags) instead of the
+/// default double-tap-to-reveal / single-tap-to-flag scheme. Persisted,
+/// defaults to off (keeps the original control scheme).
+final revealOnTapProvider = NotifierProvider<RevealOnTapNotifier, bool>(
+  RevealOnTapNotifier.new,
+);
+
+class RevealOnTapNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    ref.read(sharedPrefsProvider.future).then((prefs) {
+      state = prefs.getBool(_revealOnTapKey) ?? false;
+    });
+    return false;
+  }
+
+  Future<void> set(bool value) async {
+    state = value;
+    final prefs = await ref.read(sharedPrefsProvider.future);
+    await prefs.setBool(_revealOnTapKey, value);
+  }
+}
 
 /// Whether sound effects are enabled. Persisted, defaults to on.
 final soundEnabledProvider = NotifierProvider<SoundEnabledNotifier, bool>(

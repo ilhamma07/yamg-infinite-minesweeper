@@ -7,6 +7,7 @@ import '../domain/power_up.dart';
 import '../domain/world_generator.dart';
 import '../../daily/application/daily_history_provider.dart';
 import '../../settings/application/feedback_provider.dart';
+import 'camera_provider.dart';
 import 'inventory_provider.dart';
 import 'save_game_provider.dart';
 import 'score_provider.dart';
@@ -27,6 +28,12 @@ class GameNotifier extends Notifier<GameState> {
   /// Internal world generator — NOT read from worldGeneratorProvider
   /// to avoid a circular dependency.
   late WorldGenerator _world;
+
+  /// Reveal actions since the last autosave. Play only persists on pause /
+  /// app-background; this adds a periodic save so a hard crash mid-run loses
+  /// at most [_autosaveEvery] reveals instead of the whole game.
+  int _revealsSinceSave = 0;
+  static const int _autosaveEvery = 25;
 
   @override
   GameState build() {
@@ -123,6 +130,22 @@ class GameNotifier extends Notifier<GameState> {
     }
   }
 
+  /// Persist the run every [_autosaveEvery] reveal actions so a hard crash
+  /// doesn't discard the whole game. Best-effort; the pause and app-background
+  /// saves remain the primary persistence paths.
+  void _maybeAutosave() {
+    if (!state.hasStarted) return;
+    if (++_revealsSinceSave < _autosaveEvery) return;
+    _revealsSinceSave = 0;
+    final score = ref.read(scoreProvider);
+    final camera = ref.read(cameraProvider);
+    if (state.isDaily) {
+      ref.read(dailySaveProvider.notifier).save(game: state, score: score, camera: camera);
+    } else {
+      ref.read(saveGameProvider.notifier).save(game: state, score: score, camera: camera);
+    }
+  }
+
   // ─────────────────────────────────────────────────────────────
   //  Public actions
   // ─────────────────────────────────────────────────────────────
@@ -150,6 +173,17 @@ class GameNotifier extends Notifier<GameState> {
     // --- Chord reveal on already-revealed numbered cell ---
     if (existing != null && existing.status == CellStatus.revealed && existing.adjacentMines > 0) {
       _chordReveal(x, y, existing.adjacentMines);
+      return;
+    }
+
+    // Re-tapping an already-revealed zero-adjacent cell resumes flood fill.
+    // A large open area can hit the per-tap cap (kMaxFloodFillCells) and
+    // strand unrevealed zero-cells with no visible cue; this lets the player
+    // tap the edge of the opened area to continue into the frontier.
+    if (existing != null &&
+        existing.status == CellStatus.revealed &&
+        existing.adjacentMines == 0) {
+      _continueFloodFill(x, y);
       return;
     }
 
@@ -207,6 +241,7 @@ class GameNotifier extends Notifier<GameState> {
 
     _applyRevealScoring(revealed);
     ref.read(feedbackProvider).fire(FeedbackEvent.reveal);
+    _maybeAutosave();
   }
 
   /// Toggle flag on a hidden cell.
@@ -261,6 +296,7 @@ class GameNotifier extends Notifier<GameState> {
     final newSeed = DateTime.now().millisecondsSinceEpoch;
     _world = WorldGenerator(newSeed);
     state = GameState(seed: newSeed);
+    _revealsSinceSave = 0;
     ref.read(scoreProvider.notifier).reset();
     ref.read(saveGameProvider.notifier).clear();
   }
@@ -272,6 +308,7 @@ class GameNotifier extends Notifier<GameState> {
     final dailySeed = now.year * 10000 + now.month * 100 + now.day;
     _world = WorldGenerator(dailySeed);
     state = GameState(seed: dailySeed, mode: GameMode.daily);
+    _revealsSinceSave = 0;
     ref.read(scoreProvider.notifier).reset();
     ref.read(saveGameProvider.notifier).clear();
     ref.read(dailyHistoryProvider.notifier).recordPlay();
@@ -503,7 +540,48 @@ class GameNotifier extends Notifier<GameState> {
 
       _applyRevealScoring(revealed);
       ref.read(feedbackProvider).fire(FeedbackEvent.reveal);
+      _maybeAutosave();
     }
+  }
+
+  /// Resume flood fill from an already-revealed zero-adjacent cell.
+  /// Its neighbors are all safe (it has no adjacent mines), so any that
+  /// remain hidden are queued; the BFS in [_floodFill] skips revealed cells
+  /// and expands into the stranded frontier, bounded by the per-tap cap.
+  void _continueFloodFill(int x, int y) {
+    final newCells = Map<String, CellState>.from(state.revealedCells);
+    final revealed = <RevealedCellInfo>[];
+
+    for (final (dx, dy) in kNeighborOffsets) {
+      final nx = x + dx;
+      final ny = y + dy;
+      final nKey = CellState.key(nx, ny);
+      final neighbor = newCells[nKey];
+      if (neighbor?.status == CellStatus.revealed ||
+          neighbor?.status == CellStatus.flagged) {
+        continue;
+      }
+      _floodFill(nx, ny, newCells, revealed);
+    }
+
+    if (revealed.isEmpty) return;
+
+    final pu = _collectPowerUps(
+      revealed,
+      doubleLeft: state.doubleScoreLeft,
+      collected: state.collectedPowerUps,
+    );
+
+    state = state.copyWith(
+      revealedCells: newCells,
+      totalRevealed: state.totalRevealed + revealed.length,
+      doubleScoreLeft: pu.doubleLeft,
+      collectedPowerUps: pu.collected,
+    );
+
+    _applyRevealScoring(revealed);
+    ref.read(feedbackProvider).fire(FeedbackEvent.reveal);
+    _maybeAutosave();
   }
 
   // ─────────────────────────────────────────────────────────────

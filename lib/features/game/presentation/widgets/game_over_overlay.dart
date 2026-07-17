@@ -80,9 +80,11 @@ class _GameOverOverlayState extends ConsumerState<GameOverOverlay> {
     final account = ref.read(accountProvider).value;
     if (account != null) {
       // Sync lifetime summary stats to the cloud so they survive reinstall.
+      // Fire-and-forget; a failed write must not surface as an uncaught error.
       ref
           .read(leaderboardServiceProvider)
-          .syncStats(account.uid, ref.read(statsProvider));
+          .syncStats(account.uid, ref.read(statsProvider))
+          .catchError((Object e) => debugPrint('stats sync skipped: $e'));
       if (isDaily) {
         ref
             .read(dailyLeaderboardProvider.notifier)

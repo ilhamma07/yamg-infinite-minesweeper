@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants.dart';
 import '../../../core/theme.dart';
+import '../../settings/application/feedback_provider.dart';
 import '../../settings/application/theme_provider.dart';
 import '../application/camera_provider.dart';
 import '../application/game_provider.dart';
@@ -26,11 +28,18 @@ import '../../shop/presentation/shop_screen.dart';
 /// per-widget device-pixel rounding jitter. Tap hit-testing is done
 /// manually by converting screen coordinates to grid coordinates.
 ///
-/// Controls:
+/// Controls are symmetric: tap does the primary action, long-press does the
+/// secondary (inverse) action. Which is which depends on [revealOnTapProvider].
+///
+/// Default scheme (flag on tap):
 ///   - Tap        → place / remove flag
-///   - Double tap → reveal cell (or chord reveal on numbered cell)
-///   - Drag       → pan camera
-///   - Pinch      → zoom camera
+///   - Long-press → reveal cell (or chord reveal on numbered cell)
+///
+/// When [revealOnTapProvider] is enabled:
+///   - Tap        → reveal cell (or chord reveal on numbered cell)
+///   - Long-press → place / remove flag
+///
+/// In both schemes: drag pans the camera, pinch zooms.
 class GameScreen extends ConsumerStatefulWidget {
   const GameScreen({super.key});
 
@@ -53,14 +62,15 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
   /// Minimum delay (ms) after a pan before taps are accepted.
   static const int _tapCooldownMs = 100;
 
-  /// Manual double-tap detection to avoid GestureDetector's ~300ms delay.
-  int _lastTapMs = 0;
-  (int, int)? _lastTapCell;
-  static const int _doubleTapWindowMs = 350;
-
   /// Track pointer down to detect taps vs drags.
   Offset? _pointerDownPos;
   static const double _tapMoveSlopPx = 15.0;
+
+  /// Long-press detection, used for the secondary action (the inverse of
+  /// the tap action under the current control scheme).
+  Timer? _longPressTimer;
+  bool _longPressFired = false;
+  static const int _longPressMs = 450;
 
   @override
   void initState() {
@@ -70,6 +80,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
 
   @override
   void dispose() {
+    _longPressTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -140,6 +151,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
             // GestureDetector only handles pan/zoom.
             Listener(
               onPointerDown: _onPointerDown,
+              onPointerMove: _onPointerMove,
               onPointerUp: _onPointerUp,
               child: GestureDetector(
                 onScaleStart: _onScaleStart,
@@ -354,16 +366,54 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
   }
 
   /// Raw pointer down — record position for tap-vs-drag check.
+  ///
+  /// Both control schemes are symmetric: a tap performs the primary action
+  /// and a long-press performs the secondary action. Which is reveal and
+  /// which is flag depends on [revealOnTapProvider].
   void _onPointerDown(PointerDownEvent event) {
     _pointerDownPos = event.localPosition;
+    _longPressFired = false;
+    _longPressTimer?.cancel();
+
+    final downPos = event.localPosition;
+    _longPressTimer = Timer(const Duration(milliseconds: _longPressMs), () {
+      // A drag cancels the timer (see _onPointerMove), so if it fires the
+      // finger is still down and hasn't moved past the slop. Just gate on
+      // the post-pan cooldown.
+      if (_pointerDownPos == null) return;
+      if (!_tapAllowed) return;
+      _longPressFired = true;
+      final (x, y) = _screenToGrid(downPos);
+      // Long-press = secondary action (the inverse of tap).
+      if (ref.read(revealOnTapProvider)) {
+        _flag(x, y);
+      } else {
+        _reveal(x, y);
+      }
+    });
+  }
+
+  /// Track pointer movement so a drag cancels the pending long-press.
+  void _onPointerMove(PointerMoveEvent event) {
+    if (_pointerDownPos == null) return;
+    if ((event.localPosition - _pointerDownPos!).distance > _tapMoveSlopPx) {
+      _longPressTimer?.cancel();
+    }
   }
 
   /// Raw pointer up — if the finger didn't move much, treat as a tap.
   /// Bypasses the gesture arena so scale gestures can't swallow it.
   void _onPointerUp(PointerUpEvent event) {
+    _longPressTimer?.cancel();
     final downPos = _pointerDownPos;
     if (downPos == null) return;
     _pointerDownPos = null;
+
+    // A long-press already handled this cell — don't also treat it as a tap.
+    if (_longPressFired) {
+      _longPressFired = false;
+      return;
+    }
 
     // Ignore if finger dragged (it was a scroll, not a tap).
     if ((event.localPosition - downPos).distance > _tapMoveSlopPx) return;
@@ -371,48 +421,40 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
     // Ignore taps right after a pan gesture ended.
     if (!_tapAllowed) return;
 
-    final position = event.localPosition;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final dt = now - _lastTapMs;
-    final (x, y) = _screenToGrid(position);
-    final sameCell = _lastTapCell != null && _lastTapCell == (x, y);
+    final (x, y) = _screenToGrid(event.localPosition);
 
-    _lastTapMs = now;
-    _lastTapCell = (x, y);
-
-    if (dt < _doubleTapWindowMs && sameCell) {
-      // Double tap on same cell → reveal.
-      // The first tap may have placed a flag — undo it before revealing.
-      _lastTapMs = 0; // reset so a third tap isn't another double
-      _lastTapCell = null;
+    // Tap = primary action.
+    if (ref.read(revealOnTapProvider)) {
+      _reveal(x, y);
+    } else {
       final game = ref.read(gameProvider);
-      final key = CellState.key(x, y);
-      final cell = game.revealedCells[key];
-      if (cell != null && cell.status == CellStatus.flagged) {
-        ref.read(gameProvider.notifier).toggleFlag(x, y);
+      final cell = game.revealedCells[CellState.key(x, y)];
+      // Tapping a revealed numbered cell chord-reveals its neighbors when it
+      // has enough surrounding flags. revealCell handles the flag check.
+      if (cell != null && cell.status == CellStatus.revealed && cell.adjacentMines > 0) {
+        ref.read(gameProvider.notifier).revealCell(x, y);
+      } else if (game.totalRevealed == 0) {
+        // First tap of a new game must reveal (there's nothing to flag yet).
+        _reveal(x, y);
+      } else {
+        _flag(x, y);
       }
-      ref.read(gameProvider.notifier).revealCell(x, y);
-      return;
     }
+  }
 
-    // Single tap
+  /// Reveal a cell, first unflagging it if needed so a flagged cell can still
+  /// be opened via the reveal action. [GameNotifier.revealCell] already
+  /// handles chord reveal on numbered cells and the first-tap safe zone.
+  void _reveal(int x, int y) {
     final game = ref.read(gameProvider);
-    final key = CellState.key(x, y);
-    final cell = game.revealedCells[key];
-
-    // Tapping a revealed numbered cell → chord reveal
-    if (cell != null && cell.status == CellStatus.revealed && cell.adjacentMines > 0) {
-      ref.read(gameProvider.notifier).revealCell(x, y);
-      return;
+    final cell = game.revealedCells[CellState.key(x, y)];
+    if (cell != null && cell.status == CellStatus.flagged) {
+      ref.read(gameProvider.notifier).toggleFlag(x, y);
     }
+    ref.read(gameProvider.notifier).revealCell(x, y);
+  }
 
-    // First tap of a new game → reveal (not flag)
-    if (game.totalRevealed == 0 && cell == null) {
-      ref.read(gameProvider.notifier).revealCell(x, y);
-      return;
-    }
-
-    // Otherwise → toggle flag
+  void _flag(int x, int y) {
     ref.read(gameProvider.notifier).toggleFlag(x, y);
   }
 }

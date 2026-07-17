@@ -91,16 +91,13 @@ class InventoryNotifier extends Notifier<InventoryState> {
   }
 
   void _syncToFirestore() {
-    try {
-      final uid = ref.read(accountProvider).value?.uid;
-      if (uid == null) return;
-      ref.read(leaderboardServiceProvider).syncInventory(
-        uid,
-        hints: state.hints,
-        lives: state.lives,
-      );
-    } catch (e) {
-      debugPrint('Failed to sync inventory to Firestore: $e');
-    }
+    final uid = ref.read(accountProvider).value?.uid;
+    if (uid == null) return;
+    // Fire-and-forget; a failed write must not surface as an uncaught async
+    // error. Inventory is re-synced on the next change and on account switch.
+    ref
+        .read(leaderboardServiceProvider)
+        .syncInventory(uid, hints: state.hints, lives: state.lives)
+        .catchError((Object e) => debugPrint('inventory sync skipped: $e'));
   }
 }

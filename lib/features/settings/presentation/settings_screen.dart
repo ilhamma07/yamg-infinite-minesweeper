@@ -96,6 +96,17 @@ class SettingsScreen extends ConsumerWidget {
                             ref.read(hapticsEnabledProvider.notifier).set(v),
                       ),
                       const SizedBox(height: 24),
+                      SectionLabel(text: 'CONTROLS'),
+                      const SizedBox(height: 12),
+                      SwitchTile(
+                        icon: Icons.touch_app_outlined,
+                        title: 'TAP TO REVEAL',
+                        subtitle: 'Single tap reveals, long-press flags',
+                        value: ref.watch(revealOnTapProvider),
+                        onChanged: (v) =>
+                            ref.read(revealOnTapProvider.notifier).set(v),
+                      ),
+                      const SizedBox(height: 24),
                     ],
                   ),
                 ),
