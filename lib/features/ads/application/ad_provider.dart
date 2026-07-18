@@ -4,22 +4,25 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-/// Rewarded ad unit IDs.
+/// Rewarded ad unit ID.
 ///
-/// In debug builds we always use Google's official test IDs so we never
-/// risk the AdMob account for invalid traffic. Replace the release IDs with
-/// your real rewarded ad unit IDs from https://apps.admob.com before launch.
+/// - **iOS**: always Google's official test unit, in both debug and release.
+///   There are no current plans to ship on iOS, so there is no real iOS unit.
+///   Replace this only when preparing an iOS App Store release.
+/// - **Android**: Google's test unit in debug (so we never risk the AdMob
+///   account for invalid traffic), the real AdMob rewarded unit in release.
 String get _rewardedAdUnitId {
-  if (kDebugMode) {
-    // Google test rewarded ad unit IDs.
-    return Platform.isIOS
-        ? 'ca-app-pub-3940256099942544/1712485313'
-        : 'ca-app-pub-3940256099942544/5224354917';
+  // iOS: test ads everywhere until an iOS release is actually planned.
+  // ponytail: real iOS unit needed only if we ever ship on iOS.
+  if (Platform.isIOS) {
+    return 'ca-app-pub-3940256099942544/1712485313'; // Google test (iOS)
   }
-  // ponytail: placeholder release IDs — swap for real units before launch.
-  return Platform.isIOS
-      ? 'ca-app-pub-6946489023573110/5276838404'
-      : 'ca-app-pub-6946489023573110/5276838404';
+  // Android debug: Google test rewarded unit.
+  if (kDebugMode) {
+    return 'ca-app-pub-3940256099942544/5224354917';
+  }
+  // Android release: real AdMob rewarded unit.
+  return 'ca-app-pub-6946489023573110/5276838404';
 }
 
 /// Manages a single cached rewarded ad, preloading the next one after each

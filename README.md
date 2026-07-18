@@ -36,8 +36,8 @@ Both schemes are symmetric — tap is the primary action, long-press is the
 inverse.
 
 Tapping a revealed number with the correct count of adjacent flags chord-reveals
-its remaining neighbors. Re-tapping a revealed empty cell resumes flood fill
-into any area that hit the per-tap reveal cap.
+its remaining neighbors. Large open areas that hit the per-batch reveal cap
+continue opening automatically across frames — no re-tap needed.
 
 ## Architecture
 
