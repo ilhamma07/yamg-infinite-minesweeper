@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants.dart';
@@ -35,8 +36,28 @@ class GameNotifier extends Notifier<GameState> {
   int _revealsSinceSave = 0;
   static const int _autosaveEvery = 25;
 
+  /// Frontier cells whose flood-fill expansion was deferred because a batch
+  /// hit [kMaxFloodFillCells]. Drained across event-loop turns by
+  /// [_drainFrontier] so a large open region opens itself over successive
+  /// frames — no player re-tap needed. Each batch stays capped so no single
+  /// frame pays the full cost.
+  final List<(int, int)> _pendingFrontier = [];
+  bool _drainScheduled = false;
+  bool _disposed = false;
+
+  /// Per-batch reveal budget. Defaults to [kMaxFloodFillCells]; overridable
+  /// in tests to force the multi-batch drain path (real games rarely reach
+  /// the cap because mine density keeps open regions small).
+  @visibleForTesting
+  int batchCap = kMaxFloodFillCells;
+
   @override
   GameState build() {
+    _disposed = false;
+    ref.onDispose(() {
+      _disposed = true;
+      _pendingFrontier.clear();
+    });
     final seed = DateTime.now().millisecondsSinceEpoch;
     _world = WorldGenerator(seed);
     return GameState(seed: seed);
@@ -176,17 +197,6 @@ class GameNotifier extends Notifier<GameState> {
       return;
     }
 
-    // Re-tapping an already-revealed zero-adjacent cell resumes flood fill.
-    // A large open area can hit the per-tap cap (kMaxFloodFillCells) and
-    // strand unrevealed zero-cells with no visible cue; this lets the player
-    // tap the edge of the opened area to continue into the frontier.
-    if (existing != null &&
-        existing.status == CellStatus.revealed &&
-        existing.adjacentMines == 0) {
-      _continueFloodFill(x, y);
-      return;
-    }
-
     // Skip if already revealed or is a mine
     if (existing != null &&
         (existing.status == CellStatus.revealed || existing.status == CellStatus.mine)) {
@@ -297,6 +307,7 @@ class GameNotifier extends Notifier<GameState> {
     _world = WorldGenerator(newSeed);
     state = GameState(seed: newSeed);
     _revealsSinceSave = 0;
+    _pendingFrontier.clear();
     ref.read(scoreProvider.notifier).reset();
     ref.read(saveGameProvider.notifier).clear();
   }
@@ -309,6 +320,7 @@ class GameNotifier extends Notifier<GameState> {
     _world = WorldGenerator(dailySeed);
     state = GameState(seed: dailySeed, mode: GameMode.daily);
     _revealsSinceSave = 0;
+    _pendingFrontier.clear();
     ref.read(scoreProvider.notifier).reset();
     ref.read(saveGameProvider.notifier).clear();
     ref.read(dailyHistoryProvider.notifier).recordPlay();
@@ -321,6 +333,7 @@ class GameNotifier extends Notifier<GameState> {
       safeCenterX: savedState.safeCenterX,
       safeCenterY: savedState.safeCenterY,
     );
+    _pendingFrontier.clear();
     state = savedState;
   }
 
@@ -544,52 +557,18 @@ class GameNotifier extends Notifier<GameState> {
     }
   }
 
-  /// Resume flood fill from an already-revealed zero-adjacent cell.
-  /// Its neighbors are all safe (it has no adjacent mines), so any that
-  /// remain hidden are queued; the BFS in [_floodFill] skips revealed cells
-  /// and expands into the stranded frontier, bounded by the per-tap cap.
-  void _continueFloodFill(int x, int y) {
-    final newCells = Map<String, CellState>.from(state.revealedCells);
-    final revealed = <RevealedCellInfo>[];
-
-    for (final (dx, dy) in kNeighborOffsets) {
-      final nx = x + dx;
-      final ny = y + dy;
-      final nKey = CellState.key(nx, ny);
-      final neighbor = newCells[nKey];
-      if (neighbor?.status == CellStatus.revealed ||
-          neighbor?.status == CellStatus.flagged) {
-        continue;
-      }
-      _floodFill(nx, ny, newCells, revealed);
-    }
-
-    if (revealed.isEmpty) return;
-
-    final pu = _collectPowerUps(
-      revealed,
-      doubleLeft: state.doubleScoreLeft,
-      collected: state.collectedPowerUps,
-    );
-
-    state = state.copyWith(
-      revealedCells: newCells,
-      totalRevealed: state.totalRevealed + revealed.length,
-      doubleScoreLeft: pu.doubleLeft,
-      collectedPowerUps: pu.collected,
-    );
-
-    _applyRevealScoring(revealed);
-    ref.read(feedbackProvider).fire(FeedbackEvent.reveal);
-    _maybeAutosave();
-  }
-
   // ─────────────────────────────────────────────────────────────
   //  Flood fill
   // ─────────────────────────────────────────────────────────────
 
   /// BFS flood-fill for cells with zero adjacent mines.
   /// Populates [cells] map and appends to [revealed] list for scoring.
+  ///
+  /// If the shared [revealed] list reaches [kMaxFloodFillCells] before the
+  /// region is exhausted, the unprocessed frontier is stashed in
+  /// [_pendingFrontier] and a drain is scheduled so the rest of the region
+  /// opens on later event-loop turns instead of stranding cells behind a
+  /// player re-tap.
   void _floodFill(
     int startX,
     int startY,
@@ -599,8 +578,13 @@ class GameNotifier extends Notifier<GameState> {
     final queue = <(int, int)>[(startX, startY)];
 
     while (queue.isNotEmpty) {
-      // ponytail: hard cap bounds one-tap frame cost + save-blob growth.
-      if (revealed.length >= kMaxFloodFillCells) break;
+      // ponytail: batchCap bounds one-tap frame cost + save-blob growth.
+      // Leftover frontier isn't dropped — it's drained across turns below.
+      if (revealed.length >= batchCap) {
+        _pendingFrontier.addAll(queue);
+        _scheduleDrain();
+        return;
+      }
       final (x, y) = queue.removeLast();
       final key = CellState.key(x, y);
 
@@ -623,6 +607,82 @@ class GameNotifier extends Notifier<GameState> {
         }
       }
     }
+  }
+
+  /// Schedule draining of [_pendingFrontier] on the next event-loop turn.
+  ///
+  /// Uses [Future] (an event-loop task), not [Future.microtask]: microtasks
+  /// run to exhaustion before the engine renders, so chaining them would
+  /// drain the whole frontier in one frame. A macrotask yields between
+  /// batches, letting each batch paint before the next opens.
+  void _scheduleDrain() {
+    if (_drainScheduled) return;
+    _drainScheduled = true;
+    Future(_drainFrontier);
+  }
+
+  /// Reveal one capped batch from [_pendingFrontier], then reschedule until
+  /// the frontier is empty. Bails if the run ended, was disposed, or paused
+  /// so a background/game-over run stops expanding.
+  void _drainFrontier() {
+    _drainScheduled = false;
+    if (_disposed || _pendingFrontier.isEmpty || !state.isPlaying) {
+      _pendingFrontier.clear();
+      return;
+    }
+
+    final newCells = Map<String, CellState>.from(state.revealedCells);
+    final revealed = <RevealedCellInfo>[];
+
+    // Move the current frontier into a fresh queue; _floodFill re-stashes
+    // whatever it can't finish within this batch's cap.
+    final queue = List<(int, int)>.from(_pendingFrontier);
+    _pendingFrontier.clear();
+
+    while (queue.isNotEmpty) {
+      if (revealed.length >= batchCap) {
+        _pendingFrontier.addAll(queue);
+        _scheduleDrain();
+        break;
+      }
+      final (x, y) = queue.removeLast();
+      final key = CellState.key(x, y);
+      if (newCells[key]?.status == CellStatus.revealed) continue;
+
+      final cell = _world.generateCell(x, y);
+      if (cell.isMine) continue;
+
+      newCells[key] = cell.reveal();
+      revealed.add(RevealedCellInfo(x: x, y: y, adjacentMines: cell.adjacentMines));
+
+      if (cell.adjacentMines == 0) {
+        for (final (dx, dy) in kNeighborOffsets) {
+          final nKey = CellState.key(x + dx, y + dy);
+          if (newCells[nKey]?.status != CellStatus.revealed) {
+            queue.add((x + dx, y + dy));
+          }
+        }
+      }
+    }
+
+    if (revealed.isEmpty) return;
+
+    final pu = _collectPowerUps(
+      revealed,
+      doubleLeft: state.doubleScoreLeft,
+      collected: state.collectedPowerUps,
+    );
+
+    state = state.copyWith(
+      revealedCells: newCells,
+      totalRevealed: state.totalRevealed + revealed.length,
+      doubleScoreLeft: pu.doubleLeft,
+      collectedPowerUps: pu.collected,
+    );
+
+    _applyRevealScoring(revealed);
+    ref.read(feedbackProvider).fire(FeedbackEvent.reveal);
+    _maybeAutosave();
   }
 
   // ─────────────────────────────────────────────────────────────

@@ -146,39 +146,75 @@ void main() {
       expect(c.read(gameProvider).status, GameStatus.gameOver);
     });
 
-    test('re-tapping a revealed zero-cell continues flood fill', () {
+    test('a capped flood fill auto-continues without a re-tap', () async {
       final c = _makeContainer();
+      _pinSeed(c, 123);
       final game = c.read(gameProvider.notifier);
+      // Tiny batch cap forces the first reveal to strand a frontier that the
+      // drain loop must finish on its own (no player re-tap).
+      game.batchCap = 5;
 
       game.revealCell(0, 0);
-      final before = c.read(gameProvider);
+      final syncTotal = c.read(gameProvider).totalRevealed;
+      expect(syncTotal, 5, reason: 'first batch stops exactly at the cap');
 
-      // Find a revealed zero-adjacent cell whose neighbors aren't all revealed
-      // (i.e. it sits on the frontier of the opened area).
-      String? frontierKey;
-      for (final cell in before.revealedCells.values) {
-        if (cell.adjacentMines != 0) continue;
-        for (final (dx, dy) in kNeighborOffsets) {
-          final nKey = CellState.key(cell.x + dx, cell.y + dy);
-          if (before.revealedCells[nKey] == null) {
-            frontierKey = cell.cellKey;
-            break;
-          }
-        }
-        if (frontierKey != null) break;
+      // Pumping the event loop drains the rest with no further input.
+      await pumpEventQueue(times: 200);
+      final afterTotal = c.read(gameProvider).totalRevealed;
+      expect(afterTotal, greaterThan(syncTotal),
+          reason: 'frontier keeps opening on its own');
+
+      // Reference: the same seed/region opened uncapped in one shot.
+      final ref = _makeContainer();
+      _pinSeed(ref, 123);
+      ref.read(gameProvider.notifier).revealCell(0, 0);
+      expect(afterTotal, ref.read(gameProvider).totalRevealed,
+          reason: 'auto-continue opens the identical region');
+
+      for (final cell in c.read(gameProvider).revealedCells.values) {
+        expect(cell.isMine, isFalse);
+        expect(cell.status, CellStatus.revealed);
       }
 
-      // With the flood cap in play there should be a frontier; re-tapping it
-      // must reveal strictly more cells (or leave it unchanged if the whole
-      // region was already open, which is still valid).
-      if (frontierKey != null) {
-        final parts = frontierKey.split(',');
-        game.revealCell(int.parse(parts[0]), int.parse(parts[1]));
-        expect(
-          c.read(gameProvider).totalRevealed,
-          greaterThanOrEqualTo(before.totalRevealed),
-        );
+      // Draining is idempotent once the region is fully open.
+      await pumpEventQueue(times: 200);
+      expect(c.read(gameProvider).totalRevealed, afterTotal);
+    });
+
+    test('each auto-continue batch respects the per-batch cap', () async {
+      final c = _makeContainer();
+      _pinSeed(c, 123);
+      final game = c.read(gameProvider.notifier);
+      game.batchCap = 7;
+
+      game.revealCell(0, 0);
+      int prev = c.read(gameProvider).totalRevealed;
+      for (int i = 0; i < 500; i++) {
+        await Future<void>.delayed(Duration.zero);
+        final now = c.read(gameProvider).totalRevealed;
+        expect(now - prev, lessThanOrEqualTo(7),
+            reason: 'no batch may exceed the cap');
+        if (now == prev) break;
+        prev = now;
       }
+    });
+
+    test('auto-continue stops when the run ends mid-drain', () async {
+      final c = _makeContainer();
+      _pinSeed(c, 123);
+      final game = c.read(gameProvider.notifier);
+      game.batchCap = 5;
+
+      game.revealCell(0, 0);
+      final mid = c.read(gameProvider).totalRevealed;
+
+      // Simulate the run ending before the frontier drains.
+      game.loadState(
+        c.read(gameProvider).copyWith(status: GameStatus.gameOver),
+      );
+      await pumpEventQueue();
+      // No growth once the run is no longer playing.
+      expect(c.read(gameProvider).totalRevealed, mid);
     });
   });
 
