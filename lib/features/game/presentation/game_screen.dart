@@ -600,6 +600,12 @@ class _GridPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = sc * 0.02;
     final highlightPaint = Paint()..color = AppTheme.hudAccent.withValues(alpha: 0.35);
+    // Frontier: hidden cells touching a revealed one get a brighter, thicker
+    // border. Full opacity so it stays visible on light themes' pale cells.
+    final frontierBorderPaint = Paint()
+      ..color = AppTheme.hudAccent
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = sc * 0.04;
 
     // Subtle background grid lines
     final gridLinePaint = Paint()
@@ -641,7 +647,13 @@ class _GridPainter extends CustomPainter {
         if (cell == null) {
           // Hidden cell
           canvas.drawRRect(rect, hiddenPaint);
-          canvas.drawRRect(rect, hiddenBorderPaint);
+          if (hasStarted && _touchesRevealed(x, y)) {
+            // Inset by half the stroke width so it sits fully inside the cell,
+            // otherwise adjacent frontier strokes bleed into the gap and merge.
+            canvas.drawRRect(rect.deflate(sc * 0.02), frontierBorderPaint);
+          } else {
+            canvas.drawRRect(rect, hiddenBorderPaint);
+          }
           if (highlightCells?.contains(key) ?? false) {
             canvas.drawRRect(rect, highlightPaint);
           }
@@ -847,6 +859,15 @@ class _GridPainter extends CustomPainter {
   bool _isRevealed(int x, int y) {
     final cell = game.revealedCells[CellState.key(x, y)];
     return cell != null && cell.status == CellStatus.revealed;
+  }
+
+  /// Whether a hidden cell borders any revealed cell (the frontier edge).
+  // ponytail: 8 map lookups per on-screen hidden cell — cheap, no caching.
+  bool _touchesRevealed(int x, int y) {
+    for (final (dx, dy) in kNeighborOffsets) {
+      if (_isRevealed(x + dx, y + dy)) return true;
+    }
+    return false;
   }
 
   @override
