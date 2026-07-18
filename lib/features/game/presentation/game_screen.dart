@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -72,6 +73,12 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
   bool _longPressFired = false;
   static const int _longPressMs = 450;
 
+  /// Cells to briefly highlight when a chord can't fire (too few flags).
+  /// Cleared by [_highlightTimer] after [_highlightMs].
+  Set<String>? _highlightCells;
+  Timer? _highlightTimer;
+  static const int _highlightMs = 400;
+
   @override
   void initState() {
     super.initState();
@@ -81,6 +88,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
   @override
   void dispose() {
     _longPressTimer?.cancel();
+    _highlightTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -164,6 +172,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
                       game: game,
                       world: world,
                       themeType: themeType,
+                      highlightCells: _highlightCells,
                     ),
                     size: Size.infinite,
                   ),
@@ -430,9 +439,9 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
       final game = ref.read(gameProvider);
       final cell = game.revealedCells[CellState.key(x, y)];
       // Tapping a revealed numbered cell chord-reveals its neighbors when it
-      // has enough surrounding flags. revealCell handles the flag check.
+      // has enough surrounding flags, otherwise highlights the covered ones.
       if (cell != null && cell.status == CellStatus.revealed && cell.adjacentMines > 0) {
-        ref.read(gameProvider.notifier).revealCell(x, y);
+        _tryChordOrHighlight(x, y, cell.adjacentMines);
       } else if (game.totalRevealed == 0) {
         // First tap of a new game must reveal (there's nothing to flag yet).
         _reveal(x, y);
@@ -451,7 +460,45 @@ class _GameScreenState extends ConsumerState<GameScreen> with WidgetsBindingObse
     if (cell != null && cell.status == CellStatus.flagged) {
       ref.read(gameProvider.notifier).toggleFlag(x, y);
     }
+    // Chording a revealed numbered cell highlights covered neighbors when it
+    // doesn't have enough flags to fire.
+    if (cell != null && cell.status == CellStatus.revealed && cell.adjacentMines > 0) {
+      _tryChordOrHighlight(x, y, cell.adjacentMines);
+      return;
+    }
     ref.read(gameProvider.notifier).revealCell(x, y);
+  }
+
+  /// Chord-reveal (x, y) if enough neighbors are flagged, otherwise briefly
+  /// highlight the covered neighbors a chord would open.
+  void _tryChordOrHighlight(int x, int y, int requiredFlags) {
+    // ponytail: mirrors the notifier's private flag count (6 lines) rather
+    // than plumbing a result out of revealCell/_chordReveal.
+    final cells = ref.read(gameProvider).revealedCells;
+    var flagCount = 0;
+    final covered = <String>{};
+    for (final (dx, dy) in kNeighborOffsets) {
+      final nKey = CellState.key(x + dx, y + dy);
+      final n = cells[nKey];
+      if (n?.status == CellStatus.flagged) {
+        flagCount++;
+      } else if (n == null) {
+        covered.add(nKey);
+      }
+    }
+
+    if (flagCount >= requiredFlags) {
+      ref.read(gameProvider.notifier).revealCell(x, y);
+      return;
+    }
+
+    if (covered.isEmpty) return;
+    _highlightTimer?.cancel();
+    setState(() => _highlightCells = covered);
+    ref.read(feedbackProvider).fire(FeedbackEvent.flag);
+    _highlightTimer = Timer(const Duration(milliseconds: _highlightMs), () {
+      if (mounted) setState(() => _highlightCells = null);
+    });
   }
 
   void _flag(int x, int y) {
@@ -469,12 +516,17 @@ class _GridPainter extends CustomPainter {
     required this.game,
     required this.world,
     required this.themeType,
+    this.highlightCells,
   });
 
   final CameraState camera;
   final GameState game;
   final WorldGenerator world;
   final GameThemeType themeType;
+
+  /// Keys of hidden cells to overpaint with an accent tint (transient chord
+  /// feedback). Null when nothing is highlighted.
+  final Set<String>? highlightCells;
 
   /// Cached TextPainters keyed by (text, fontSize rounded to 1 decimal).
   /// Reused across paint calls when zoom hasn't changed.
@@ -547,6 +599,7 @@ class _GridPainter extends CustomPainter {
       ..color = AppTheme.cellFlagged.withValues(alpha: 0.7)
       ..style = PaintingStyle.stroke
       ..strokeWidth = sc * 0.02;
+    final highlightPaint = Paint()..color = AppTheme.hudAccent.withValues(alpha: 0.35);
 
     // Subtle background grid lines
     final gridLinePaint = Paint()
@@ -589,6 +642,9 @@ class _GridPainter extends CustomPainter {
           // Hidden cell
           canvas.drawRRect(rect, hiddenPaint);
           canvas.drawRRect(rect, hiddenBorderPaint);
+          if (highlightCells?.contains(key) ?? false) {
+            canvas.drawRRect(rect, highlightPaint);
+          }
           // Show power-up indicator on hidden cells near revealed cells
           // (within ~4 tiles). This gives players a hint about nearby
           // power-ups without letting them scan far-off unexplored areas.
@@ -797,5 +853,6 @@ class _GridPainter extends CustomPainter {
   bool shouldRepaint(_GridPainter oldDelegate) =>
       camera != oldDelegate.camera ||
       game != oldDelegate.game ||
-      themeType != oldDelegate.themeType;
+      themeType != oldDelegate.themeType ||
+      !setEquals(highlightCells, oldDelegate.highlightCells);
 }
