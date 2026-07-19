@@ -126,8 +126,8 @@ user approval.
     unit in release. No AdMob account is at risk during development.
 - Apple Sign-In is intentionally absent. To add it back:
   `sign_in_with_apple` + `crypto` packages (noted in `pubspec.yaml`).
-- Sound effect files (`assets/sfx/*.wav`) are not shipped yet. The game runs
-  silently without them. See `assets/sfx/README.md` for the expected filenames.
+- The game has no sound effects. Feedback is haptics-only (see
+  `feedback_provider.dart`).
 
 ---
 
@@ -137,5 +137,4 @@ user approval.
 |---|---|---|
 | `ad_provider.dart:16` | iOS always uses Google's test ad unit (no real iOS unit) | Add a real iOS unit only when preparing an iOS App Store release |
 | `save_game_provider.dart` | `SaveGameNotifier` and `DailySaveNotifier` share the same save/load/clear shape | Extract a shared base if a third save slot is ever needed |
-| `feedback_provider.dart:122` | No sfx files shipped | Drop `.wav` files into `assets/sfx/` |
 | `game_provider.dart` | `_floodFill` batchCap default 2000 | Lower if region sizes grow due to density re-tuning |

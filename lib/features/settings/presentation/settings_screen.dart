@@ -79,15 +79,6 @@ class SettingsScreen extends ConsumerWidget {
                       SectionLabel(text: 'FEEDBACK'),
                       const SizedBox(height: 12),
                       SwitchTile(
-                        icon: Icons.volume_up_outlined,
-                        title: 'SOUND',
-                        subtitle: 'Play sound effects',
-                        value: ref.watch(soundEnabledProvider),
-                        onChanged: (v) =>
-                            ref.read(soundEnabledProvider.notifier).set(v),
-                      ),
-                      const SizedBox(height: 10),
-                      SwitchTile(
                         icon: Icons.vibration,
                         title: 'HAPTICS',
                         subtitle: 'Vibrate on actions',
