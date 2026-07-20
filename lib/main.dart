@@ -15,18 +15,24 @@ import 'shared/widgets/main_shell.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Load environment variables and initialize Firebase
-  await Firebase.initializeApp(options: FirebaseEnv.options);
+  // Firebase + Google Sign-In are best-effort. Bad/missing config must degrade
+  // to offline (core game still runs), not crash before runApp.
+  try {
+    await Firebase.initializeApp(options: FirebaseEnv.options);
 
-  // Crashlytics — catch all unhandled Flutter errors
-  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-  PlatformDispatcher.instance.onError = (error, stack) {
-    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-    return true;
-  };
+    // Crashlytics — catch all unhandled Flutter errors
+    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
 
-  // Initialize Google Sign-In (required by google_sign_in v7+)
-  await GoogleSignIn.instance.initialize(serverClientId: FirebaseEnv.serverClientId);
+    // Initialize Google Sign-In (required by google_sign_in v7+)
+    await GoogleSignIn.instance.initialize(serverClientId: FirebaseEnv.serverClientId);
+  } catch (e, stack) {
+    // Cloud sync, leaderboards, and ads stay inactive; the game runs offline.
+    debugPrint('Firebase/Google Sign-In init failed, running offline: $e\n$stack');
+  }
 
   // Lock orientation to portrait for consistent gameplay
   SystemChrome.setPreferredOrientations([
