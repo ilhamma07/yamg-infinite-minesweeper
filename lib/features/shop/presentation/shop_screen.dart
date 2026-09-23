@@ -10,14 +10,12 @@ import '../application/iap_provider.dart';
 
 /// Product definition for the shop UI.
 ///
-/// [storePrice] is populated from the store when available, otherwise falls
-/// back to the hardcoded [fallbackPrice].
+/// Only shown when the store returns it — price comes from [ProductDetails].
 class _ShopProduct {
   const _ShopProduct({
     required this.id,
     required this.title,
     required this.description,
-    required this.fallbackPrice,
     required this.quantity,
     required this.type,
     this.isBestValue = false,
@@ -26,7 +24,6 @@ class _ShopProduct {
   final String id;
   final String title;
   final String description;
-  final String fallbackPrice;
   final int quantity;
   final _ProductType type;
   final bool isBestValue;
@@ -40,7 +37,6 @@ const _products = <_ShopProduct>[
     id: 'lives_3',
     title: '3 LIVES',
     description: 'Survive 3 mine hits',
-    fallbackPrice: '\$0.99',
     quantity: 3,
     type: _ProductType.lives,
   ),
@@ -48,7 +44,6 @@ const _products = <_ShopProduct>[
     id: 'lives_10',
     title: '10 LIVES',
     description: 'Survive 10 mine hits',
-    fallbackPrice: '\$2.49',
     quantity: 10,
     type: _ProductType.lives,
     isBestValue: true,
@@ -57,7 +52,6 @@ const _products = <_ShopProduct>[
     id: 'lives_25',
     title: '25 LIVES',
     description: 'Survive 25 mine hits',
-    fallbackPrice: '\$4.99',
     quantity: 25,
     type: _ProductType.lives,
   ),
@@ -66,7 +60,6 @@ const _products = <_ShopProduct>[
     id: 'hints_5',
     title: '5 HINTS',
     description: 'Reveal 5 safe cells',
-    fallbackPrice: '\$0.99',
     quantity: 5,
     type: _ProductType.hints,
   ),
@@ -74,7 +67,6 @@ const _products = <_ShopProduct>[
     id: 'hints_15',
     title: '15 HINTS',
     description: 'Reveal 15 safe cells',
-    fallbackPrice: '\$2.49',
     quantity: 15,
     type: _ProductType.hints,
     isBestValue: true,
@@ -83,7 +75,6 @@ const _products = <_ShopProduct>[
     id: 'hints_40',
     title: '40 HINTS',
     description: 'Reveal 40 safe cells',
-    fallbackPrice: '\$4.99',
     quantity: 40,
     type: _ProductType.hints,
   ),
@@ -130,13 +121,11 @@ class ShopScreen extends ConsumerWidget {
       }
     });
 
-    // Show success snackbar when a purchase completes (inventory changes
-    // while a purchase was in flight).
+    // Success toast only when inventory was actually granted (excludes cancel/error).
     ref.listen<IapState>(iapProvider, (prev, next) {
-      // Transition from purchasing → not purchasing with no error = success.
-      if (prev?.isPurchasing == true && !next.isPurchasing && next.error == null) {
-        final productId = prev?.purchasingProductId;
-        final product = _products.where((p) => p.id == productId).firstOrNull;
+      if (next.grantedProductId != null &&
+          prev?.grantedProductId != next.grantedProductId) {
+        final product = _products.where((p) => p.id == next.grantedProductId).firstOrNull;
         if (product != null) {
           ScaffoldMessenger.of(context)
             ..clearSnackBars()
@@ -162,8 +151,13 @@ class ShopScreen extends ConsumerWidget {
       }
     });
 
-    final liveProducts = _products.where((p) => p.type == _ProductType.lives).toList();
-    final hintProducts = _products.where((p) => p.type == _ProductType.hints).toList();
+    // Only products the store actually returned.
+    final liveProducts = _products
+        .where((p) => p.type == _ProductType.lives && iap.products.containsKey(p.id))
+        .toList();
+    final hintProducts = _products
+        .where((p) => p.type == _ProductType.hints && iap.products.containsKey(p.id))
+        .toList();
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -289,7 +283,7 @@ class ShopScreen extends ConsumerWidget {
                   ),
                 ),
               )
-            else if (iap.products.isEmpty)
+            else if (liveProducts.isEmpty && hintProducts.isEmpty)
               // ponytail: store reachable but no products returned — hide cards,
               // show quiet placeholder instead of broken buy buttons.
               SliverToBoxAdapter(
@@ -310,52 +304,56 @@ class ShopScreen extends ConsumerWidget {
               )
             else ...[
               // Lives section
-              SliverToBoxAdapter(
-                child: _SectionHeader(
-                  icon: Icons.favorite,
-                  label: 'EXTRA LIVES',
-                  color: AppTheme.powerUpLife,
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) => _ProductCard(
-                      product: liveProducts[index],
-                      storePrice: iap.products[liveProducts[index].id]?.price,
-                      isPurchasing: iap.purchasingProductId == liveProducts[index].id,
-                      isDisabled: iap.isPurchasing,
-                      onBuy: () => ref.read(iapProvider.notifier).buyProduct(liveProducts[index].id),
-                    ),
-                    childCount: liveProducts.length,
+              if (liveProducts.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: _SectionHeader(
+                    icon: Icons.favorite,
+                    label: 'EXTRA LIVES',
+                    color: AppTheme.powerUpLife,
                   ),
                 ),
-              ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => _ProductCard(
+                        product: liveProducts[index],
+                        storePrice: iap.products[liveProducts[index].id]!.price,
+                        isPurchasing: iap.purchasingProductId == liveProducts[index].id,
+                        isDisabled: iap.isPurchasing,
+                        onBuy: () => ref.read(iapProvider.notifier).buyProduct(liveProducts[index].id),
+                      ),
+                      childCount: liveProducts.length,
+                    ),
+                  ),
+                ),
+              ],
 
               // Hints section
-              SliverToBoxAdapter(
-                child: _SectionHeader(
-                  icon: Icons.lightbulb_outline,
-                  label: 'HINTS',
-                  color: AppTheme.powerUpHint,
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) => _ProductCard(
-                      product: hintProducts[index],
-                      storePrice: iap.products[hintProducts[index].id]?.price,
-                      isPurchasing: iap.purchasingProductId == hintProducts[index].id,
-                      isDisabled: iap.isPurchasing,
-                      onBuy: () => ref.read(iapProvider.notifier).buyProduct(hintProducts[index].id),
-                    ),
-                    childCount: hintProducts.length,
+              if (hintProducts.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: _SectionHeader(
+                    icon: Icons.lightbulb_outline,
+                    label: 'HINTS',
+                    color: AppTheme.powerUpHint,
                   ),
                 ),
-              ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => _ProductCard(
+                        product: hintProducts[index],
+                        storePrice: iap.products[hintProducts[index].id]!.price,
+                        isPurchasing: iap.purchasingProductId == hintProducts[index].id,
+                        isDisabled: iap.isPurchasing,
+                        onBuy: () => ref.read(iapProvider.notifier).buyProduct(hintProducts[index].id),
+                      ),
+                      childCount: hintProducts.length,
+                    ),
+                  ),
+                ),
+              ],
 
               // Bottom spacing
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
@@ -599,8 +597,8 @@ class _SectionHeader extends StatelessWidget {
 class _ProductCard extends StatelessWidget {
   const _ProductCard({
     required this.product,
+    required this.storePrice,
     required this.onBuy,
-    this.storePrice,
     this.isPurchasing = false,
     this.isDisabled = false,
   });
@@ -608,9 +606,9 @@ class _ProductCard extends StatelessWidget {
   final _ShopProduct product;
   final VoidCallback onBuy;
 
-  /// Real price string from the store (e.g. "$0.99"). Null if the product
-  /// wasn't found in the store — falls back to [_ShopProduct.fallbackPrice].
-  final String? storePrice;
+  /// Price string from the store (e.g. "$0.99"). Always set — card only
+  /// rendered when the store returned this product.
+  final String storePrice;
 
   /// True when THIS product is being purchased (show spinner).
   final bool isPurchasing;
@@ -624,7 +622,6 @@ class _ProductCard extends StatelessWidget {
         ? AppTheme.powerUpLife
         : AppTheme.powerUpHint;
     final icon = product.type == _ProductType.lives ? Icons.favorite : Icons.lightbulb_outline;
-    final displayPrice = storePrice ?? product.fallbackPrice;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -729,7 +726,7 @@ class _ProductCard extends StatelessWidget {
                         border: Border.all(color: AppTheme.hudAccent.withValues(alpha: 0.4), width: 1),
                       ),
                       child: Text(
-                        displayPrice,
+                        storePrice,
                         style: TextStyle(
                           color: AppTheme.hudAccent,
                           fontSize: 13,

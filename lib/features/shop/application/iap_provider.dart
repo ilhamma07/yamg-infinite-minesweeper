@@ -38,6 +38,7 @@ class IapState {
     this.isAvailable = false,
     this.products = const {},
     this.purchasingProductId,
+    this.grantedProductId,
     this.error,
     this.isLoading = true,
   });
@@ -51,6 +52,9 @@ class IapState {
   /// Non-null while a purchase is in flight (the product ID being purchased).
   final String? purchasingProductId;
 
+  /// Set only when a purchase actually granted inventory — not on cancel/error.
+  final String? grantedProductId;
+
   /// Last error message (cleared on next action).
   final String? error;
 
@@ -63,6 +67,7 @@ class IapState {
     bool? isAvailable,
     Map<String, ProductDetails>? products,
     String? Function()? purchasingProductId,
+    String? Function()? grantedProductId,
     String? Function()? error,
     bool? isLoading,
   }) {
@@ -72,6 +77,9 @@ class IapState {
       purchasingProductId: purchasingProductId != null
           ? purchasingProductId()
           : this.purchasingProductId,
+      grantedProductId: grantedProductId != null
+          ? grantedProductId()
+          : this.grantedProductId,
       error: error != null ? error() : this.error,
       isLoading: isLoading ?? this.isLoading,
     );
@@ -164,6 +172,7 @@ class IapNotifier extends Notifier<IapState> {
 
     state = state.copyWith(
       purchasingProductId: () => productId,
+      grantedProductId: () => null,
       error: () => null,
     );
 
@@ -189,6 +198,7 @@ class IapNotifier extends Notifier<IapState> {
           _grantProduct(purchase.productID);
           state = state.copyWith(
             purchasingProductId: () => null,
+            grantedProductId: () => purchase.productID,
             error: () => null,
           );
           if (purchase.pendingCompletePurchase) {
@@ -199,6 +209,7 @@ class IapNotifier extends Notifier<IapState> {
           debugPrint('IAP error: ${purchase.error}');
           state = state.copyWith(
             purchasingProductId: () => null,
+            grantedProductId: () => null,
             error: () => purchase.error?.message ?? 'Purchase failed',
           );
           if (purchase.pendingCompletePurchase) {
@@ -208,6 +219,7 @@ class IapNotifier extends Notifier<IapState> {
         case PurchaseStatus.canceled:
           state = state.copyWith(
             purchasingProductId: () => null,
+            grantedProductId: () => null,
             error: () => null,
           );
           if (purchase.pendingCompletePurchase) {
